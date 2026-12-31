@@ -42,7 +42,8 @@ class DFM_MODEL(nn.Module):
 
         if weights_path:
             print('Loading Weights')
-            ckpt = torch.load(weights_path, map_location='cpu')
+            ckpt = torch.load(
+                weights_path, map_location='cpu', weights_only=False)
             self.model.load_state_dict(ckpt)
             print('Loaded')
 

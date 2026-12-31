@@ -280,7 +280,13 @@ class OnlineBenchmarkScore:
         )
 
         # Get dummy to cause error if fallback is necessary
-        dummy_batch_data, _ = next(iter(self.train_dataloader))
+        try:
+            dummy_batch_data, _ = next(iter(self.train_dataloader))
+        except StopIteration:
+            raise ValueError(
+                "Train dataloader is empty. Check that the dataset has samples "
+                "and that the batch_size doesn't exceed the dataset size."
+            )
 
         self.online_metrics_to_run: Dict[str, OnlineMetric] = {}
 
@@ -368,12 +374,15 @@ class OnlineBenchmarkScore:
             print(f"Train size: {len(train_ds)}, Val size: {len(val_ds)}")
 
         # Create train and validation dataloaders
+        use_pin_memory = torch.cuda.is_available() and os.environ.get(
+            "DISABLE_PIN_MEMORY", "0") != "1"
+
         self.train_dataloader = DataLoader(
             train_ds,
             batch_size=dataloader_batch_size,
             shuffle=True,
             num_workers=num_workers,
-            pin_memory=torch.cuda.is_available(),
+            pin_memory=use_pin_memory,
             collate_fn=custom_collate,
             drop_last=True,
         )
@@ -383,7 +392,7 @@ class OnlineBenchmarkScore:
             batch_size=dataloader_batch_size,
             shuffle=False,
             num_workers=num_workers,
-            pin_memory=torch.cuda.is_available(),
+            pin_memory=use_pin_memory,
             collate_fn=custom_collate,
         )
 
@@ -396,7 +405,7 @@ class OnlineBenchmarkScore:
             batch_size=dataloader_batch_size,
             shuffle=False,
             num_workers=num_workers,
-            pin_memory=torch.cuda.is_available(),
+            pin_memory=use_pin_memory,
             collate_fn=custom_collate
         )
 

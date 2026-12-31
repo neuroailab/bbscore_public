@@ -39,6 +39,12 @@ class TAU:
         self.static = False
         self.fps = 10
 
+        # When True, mean-pool temporal dim in postprocess: (B, 10, D) -> (B, 1, D)
+        # Useful for static image benchmarks where all 10 frames are identical.
+        # Set via COLLAPSE_TEMPORAL=1 env var.
+        self._collapse_temporal = os.environ.get(
+            'COLLAPSE_TEMPORAL', '0') == '1'
+
     def preprocess_fn(self, input_data, fps=None):
         """
         Preprocesses input data for SimVP.
@@ -145,19 +151,29 @@ class TAU:
             if total_size != 0 and progress_bar.n != total_size:
                 raise RuntimeError("Could not download file")
 
-        self.model.load_state_dict(torch.load(weight_path, map_location="cpu"))
+        self.model.load_state_dict(
+            torch.load(weight_path, map_location="cpu",
+                       weights_only=False))
         self.model.eval()
         return self.model
 
     def postprocess_fn(self, features_np):
         """Postprocesses model output by flattening features.
 
+        The hid layer folds T=10 into channels (640 = 10*64). This reshapes
+        back to (B, 10, D) where D = 64*H*W per temporal slot.
+
+        When _collapse_temporal is True (static image benchmarks), mean-pools
+        over the temporal dim to output (B, 1, D), reducing classifier work 10x.
+
         Args:
             features_np (np.ndarray): Output features from model as numpy array.
 
         Returns:
-            np.ndarray: Flattened feature tensor.
+            np.ndarray: Flattened feature tensor of shape (B, T, D).
         """
         batch_size = features_np.shape[0]
         flattened_features = features_np.reshape(batch_size, 10, -1)
+        if self._collapse_temporal:
+            flattened_features = flattened_features.mean(axis=1, keepdims=True)
         return flattened_features

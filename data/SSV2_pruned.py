@@ -53,7 +53,7 @@ class SSV2Pruned(BaseDataset):
 
         self.stimulus_data: List[str] = []
         self.labels: List[int] = []
-        self.target_fps = 12.0
+        self.target_fps = 6.0
         self.video_path_base = "videos"
         self.video_folder_name = "ssv2_train_videos" if train else "ssv2_test_videos"
         self.video_path = os.path.join(

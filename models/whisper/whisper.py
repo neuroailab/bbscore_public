@@ -14,6 +14,7 @@ class Whisper:
         }
         self.processor = None
         self.static = True
+        self.modality = "audio"
         self.audio_context_duration = 30.0  # Whisper expects 30s input
 
     def get_model(self, identifier):
@@ -40,7 +41,7 @@ class Whisper:
             input_data, sampling_rate=16000,
             return_tensors="pt"
         )
-        return inputs.input_features
+        return inputs.input_features.squeeze(0)
 
     def postprocess_fn(self, features):
         """Mean-pool encoder output (B, seq_len, hidden_dim) -> (B, hidden_dim)."""

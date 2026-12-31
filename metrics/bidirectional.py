@@ -1,14 +1,25 @@
 from typing import List, Optional, Dict, Union
 import numpy as np
-from sklearn.linear_model import Ridge, RidgeCV
+from sklearn.linear_model import RidgeCV
 from sklearn.model_selection import KFold, StratifiedKFold
 from sklearn.metrics import r2_score
+from tqdm import tqdm
 
 from .base import BaseMetric
 from .utils import pearson_correlation_scorer
 
 
 class BidirectionalMappingMetric(BaseMetric):
+    """Ridge maps in both directions between model and brain.
+
+    Keys "pearson" and "r2" score source -> target (model -> brain),
+    one value per brain unit, and take the brain ceiling. Keys
+    "pearson_ts" and "r2_ts" score target -> source (brain -> model),
+    one value per model unit. Model units are noise-free, so these
+    keys take no ceiling: their ceiled values equal the raw ones.
+    Arrays are (n_folds, n_units), or (1, n_units) with a test set.
+    """
+
     def __init__(
         self,
         alpha_options: List[float] = [
@@ -16,6 +27,7 @@ class BidirectionalMappingMetric(BaseMetric):
             0.1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10
         ],
         ceiling: Optional[float] = None,
+        score_type: str = "pearson",
     ):
         super().__init__(ceiling)
         self.alpha_options = alpha_options
@@ -23,9 +35,38 @@ class BidirectionalMappingMetric(BaseMetric):
 
     def gridsearch_ridge(self, X: np.ndarray, y: np.ndarray) -> float:
         ridge_cv = RidgeCV(alphas=self.alpha_options,
-                           store_cv_values=True, alpha_per_target=True)
+                           store_cv_results=True, alpha_per_target=True)
         ridge_cv.fit(X, y)
         return ridge_cv.alpha_
+
+    def apply_ceiling(self, scores, key=None):
+        # Brain -> model scores predict noise-free model units.
+        if key is not None and key.endswith("_ts"):
+            return scores
+        return super().apply_ceiling(scores, key)
+
+    def _ridge(self):
+        return RidgeCV(alphas=self.alpha_options, store_cv_results=True,
+                       alpha_per_target=True)
+
+    @staticmethod
+    def _score(y_true, y_pred):
+        n = y_true.shape[1]
+        return {
+            "pearson": np.array([pearson_correlation_scorer(
+                y_true[:, i], y_pred[:, i]) for i in range(n)]),
+            "r2": np.array([r2_score(y_true[:, i], y_pred[:, i])
+                            for i in range(n)]),
+        }
+
+    def _score_both(self, src_tr, tgt_tr, src_te, tgt_te):
+        """Fit both directions on train, score both on test."""
+        st = self._score(tgt_te, self._ridge().fit(src_tr, tgt_tr)
+                         .predict(src_te))
+        ts = self._score(src_te, self._ridge().fit(tgt_tr, src_tr)
+                         .predict(tgt_te))
+        return {"pearson": st["pearson"], "r2": st["r2"],
+                "pearson_ts": ts["pearson"], "r2_ts": ts["r2"]}
 
     def compute_raw(
         self,
@@ -34,86 +75,37 @@ class BidirectionalMappingMetric(BaseMetric):
         test_source: Optional[np.ndarray] = None,
         test_target: Optional[np.ndarray] = None,
         stratify_on: Optional[np.ndarray] = None,
+        n_splits: int = 10,
+        random_state: int = 42,
     ) -> Dict[str, np.ndarray]:
 
-        scoring_funcs = {
-            "pearson": lambda y_true, y_pred: np.array([pearson_correlation_scorer(y_true[:, i], y_pred[:, i]) for i in range(y_true.shape[1])]),
-            "r2": lambda y_true, y_pred: np.array([r2_score(y_true[:, i], y_pred[:, i]) for i in range(y_true.shape[1])]),
-        }
-
-        best_alpha_st = self.gridsearch_ridge(source, target)
-        best_alpha_ts = self.gridsearch_ridge(target, source)
-
         if test_source is not None and test_target is not None:
-            model_st = RidgeCV(alphas=self.alpha_options, store_cv_results=True,
-                               alpha_per_target=True).fit(source, target)
-            preds_st = model_st.predict(test_source)
+            scores = self._score_both(source, target,
+                                      test_source, test_target)
+            return {k: v[None, :] for k, v in scores.items()}
 
-            model_ts = RidgeCV(alphas=self.alpha_options, store_cv_results=True,
-                               alpha_per_target=True).fit(target, source)
-            preds_ts = model_ts.predict(test_target)
-
-            scores = {}
-            for scoring_func in scoring_funcs:
-                score_st = scoring_funcs[scoring_func](test_target, preds_st)
-                score_ts = scoring_funcs[scoring_func](test_source, preds_ts)
-                scores[scoring_func] = np.array([[score_st], [score_ts]])
-
-            return scores
-
+        if stratify_on is not None:
+            if len(stratify_on) != source.shape[0]:
+                raise ValueError(
+                    "Length of stratify_on must match source and target "
+                    "for StratifiedKFold.")
+            print(f"Using Stratified K-Fold with {n_splits} splits.")
+            kf = StratifiedKFold(n_splits=n_splits, shuffle=True,
+                                 random_state=random_state)
+            split_iterator = kf.split(source, stratify_on)
         else:
-            def bidirectional_model_factory(alpha_st, alpha_ts):
-                def model_factory():
-                    return {
-                        'st': RidgeCV(alphas=self.alpha_options, store_cv_results=True, alpha_per_target=True),
-                        'ts': RidgeCV(alphas=self.alpha_options, store_cv_results=True, alpha_per_target=True)
-                    }
-                return model_factory
+            print(f"Using Standard K-Fold with {n_splits} splits.")
+            kf = KFold(n_splits=n_splits, shuffle=True,
+                       random_state=random_state)
+            split_iterator = kf.split(source)
 
-            def bidirectional_scoring_func(y_true_st, y_pred_st, y_true_ts, y_pred_ts, chosen_scoring_func):
-                st_score = chosen_scoring_func(y_true_st, y_pred_st)
-                ts_score = chosen_scoring_func(y_true_ts, y_pred_ts)
-                return np.array([[score_st], [score_ts]])
-
-            def run_bidirectional_kfold(model_factory, X_s, y_s, X_t, y_t, n_splits=10, random_state=42, stratify_on=None):
-                if stratify_on is not None:
-                    if len(stratify_on) != X.shape[0]:
-                        raise ValueError(
-                            "Length of stratify_on must match X and y for StratifiedKFold.")
-                    print(f"Using Stratified K-Fold with {n_splits} splits.")
-                    kf = StratifiedKFold(
-                        n_splits=n_splits, shuffle=True, random_state=random_state)
-                    # Pass stratification target
-                    split_iterator = kf.split(X, stratify_on)
-                else:
-                    print(f"Using Standard K-Fold with {n_splits} splits.")
-                    kf = KFold(n_splits=n_splits, shuffle=True,
-                               random_state=random_state)
-                    split_iterator = kf.split(X)  # Standard split
-
-                scores_r2, scores_pearson = [], []
-
-                for train_idx, val_idx in tqdm(split_iterator, total=n_splits, desc="Folds"):
-                    X_train_s, X_val_s = X_s[train_idx], X_s[val_idx]
-                    y_train_s, y_val_s = y_s[train_idx], y_s[val_idx]
-                    X_train_t, X_val_t = X_t[train_idx], X_t[val_idx]
-                    y_train_t, y_val_t = y_t[train_idx], y_t[val_idx]
-
-                    model = model_factory()
-                    model['st'].fit(X_train_s, y_train_s)
-                    model['ts'].fit(X_train_t, y_train_t)
-                    fold_preds_st = model['st'].predict(X_val_s)
-                    fold_preds_ts = model['ts'].predict(X_val_t)
-
-                    scores_r2.append(bidirectional_scoring_func(
-                        y_val_s, fold_preds_st, y_val_t, fold_preds_ts, scoring_funcs['r2']))
-                    scores_pearson.append(bidirectional_scoring_func(
-                        y_val_s, fold_preds_st, y_val_t, fold_preds_ts, scoring_funcs['pearson']))
-                return {'pearson': np.array(scores_pearson), 'r2': np.array(scores_r2)}
-
-            model_factory = bidirectional_model_factory(
-                best_alpha_st, best_alpha_ts)
-            return run_bidirectional_kfold(model_factory, source, target, target, source, stratify_on)
+        folds = []
+        for train_idx, val_idx in tqdm(split_iterator, total=n_splits,
+                                       desc="Folds"):
+            folds.append(self._score_both(
+                source[train_idx], target[train_idx],
+                source[val_idx], target[val_idx]))
+        return {k: np.stack([f[k] for f in folds]) for k in folds[0]}
 
     def compute(
         self,
@@ -131,7 +123,7 @@ class BidirectionalMappingMetric(BaseMetric):
 
         processed_scores = {}
         for key, value in raw_scores.items():
-            ceiled_scores = self.apply_ceiling(value)
+            ceiled_scores = self.apply_ceiling(value, key)
             ceiled_median_scores = (
                 np.median(ceiled_scores, axis=1)
                 if ceiled_scores.ndim > 1

@@ -3,14 +3,19 @@ from benchmarks.BBS_online import OnlineBenchmarkScore
 from data.TVSD import (
     TVSDStimulusTrainSet,
     TVSDStimulusTestSet,
+    TVSDRepeatedStimulusTestSet,
     TVSDAssemblyFull,
     TVSDAssemblyFull10msBins,
+    TVSDRepeatedAssemblyFull,
     TVSDAssemblyV1,
     TVSDAssemblyV4,
     TVSDAssemblyIT,
     TVSDAssemblyV110msBins,
     TVSDAssemblyV410msBins,
     TVSDAssemblyIT10msBins,
+    TVSDRepeatedAssemblyV1,
+    TVSDRepeatedAssemblyV4,
+    TVSDRepeatedAssemblyIT,
     TVSDAssemblyV1OneVsAll,
     TVSDAssemblyV4OneVsAll,
     TVSDAssemblyITOneVsAll,
@@ -84,6 +89,25 @@ class OnlineTVSDFull(OnlineBenchmarkScore):
 BENCHMARK_REGISTRY["OnlineTVSDFull"] = OnlineTVSDFull
 
 
+class TVSDFullOneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyFullOneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDFullOneVsAll"] = TVSDFullOneVsAll
+
+
 class TVSDV1(BenchmarkScore):
     def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
         super().__init__(
@@ -119,6 +143,25 @@ class OnlineTVSDV1(OnlineBenchmarkScore):
 
 
 BENCHMARK_REGISTRY["OnlineTVSDV1"] = OnlineTVSDV1
+
+
+class TVSDV1OneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyV1OneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDV1OneVsAll"] = TVSDV1OneVsAll
 
 
 class TVSDV4(BenchmarkScore):
@@ -158,6 +201,25 @@ class OnlineTVSDV4(OnlineBenchmarkScore):
 BENCHMARK_REGISTRY["OnlineTVSDV4"] = OnlineTVSDV4
 
 
+class TVSDV4OneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyV4OneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDV4OneVsAll"] = TVSDV4OneVsAll
+
+
 class TVSDIT(BenchmarkScore):
     def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
         super().__init__(
@@ -195,6 +257,25 @@ class OnlineTVSDIT(OnlineBenchmarkScore):
 BENCHMARK_REGISTRY["OnlineTVSDIT"] = OnlineTVSDIT
 
 
+class TVSDITOneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyITOneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDITOneVsAll"] = TVSDITOneVsAll
+
+
 class TVSDFull10msBins(BenchmarkScore):
     def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
         super().__init__(
@@ -212,6 +293,25 @@ class TVSDFull10msBins(BenchmarkScore):
 
 
 BENCHMARK_REGISTRY["TVSDFull10msBins"] = TVSDFull10msBins
+
+
+class TVSDFull10msBinsOneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyFull10msBinsOneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDFull10msBinsOneVsAll"] = TVSDFull10msBinsOneVsAll
 
 
 class TVSDV110msBins(BenchmarkScore):
@@ -233,6 +333,25 @@ class TVSDV110msBins(BenchmarkScore):
 BENCHMARK_REGISTRY["TVSDV110msBins"] = TVSDV110msBins
 
 
+class TVSDV110msBinsOneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyV110msBinsOneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDV110msBinsOneVsAll"] = TVSDV110msBinsOneVsAll
+
+
 class TVSDV410msBins(BenchmarkScore):
     def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
         super().__init__(
@@ -252,6 +371,25 @@ class TVSDV410msBins(BenchmarkScore):
 BENCHMARK_REGISTRY["TVSDV410msBins"] = TVSDV410msBins
 
 
+class TVSDV410msBinsOneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyV410msBinsOneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDV410msBinsOneVsAll"] = TVSDV410msBinsOneVsAll
+
+
 class TVSDIT10msBins(BenchmarkScore):
     def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
         super().__init__(
@@ -269,6 +407,25 @@ class TVSDIT10msBins(BenchmarkScore):
 
 
 BENCHMARK_REGISTRY["TVSDIT10msBins"] = TVSDIT10msBins
+
+
+class TVSDIT10msBinsOneVsAll(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDStimulusTestSet,
+            assembly_class=TVSDAssemblyIT10msBinsOneVsAll,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDIT10msBinsOneVsAll"] = TVSDIT10msBinsOneVsAll
 
 
 # ------------------------------------------------------------------------------
@@ -886,111 +1043,6 @@ class TVSDMonkeyNITtoFIT10ms(AssemblyBenchmarkScorer):
 
 BENCHMARK_REGISTRY["TVSDMonkeyNITtoFIT10ms"] = TVSDMonkeyNITtoFIT10ms
 
-
-# ------------------------------------------------------------------------------
-# Area-to-Area Mapping (Both Monkeys Combined)
-# ------------------------------------------------------------------------------
-
-
-class TVSD_V1_to_V4(AssemblyBenchmarkScorer):
-    def __init__(self, debug: bool = False):
-        super().__init__(
-            source_assembly_class=TVSDAssemblyV1,
-            target_assembly_class=TVSDAssemblyV4,
-            source_assembly_train_kwargs={'train': True},
-            source_assembly_test_kwargs={'train': False},
-            target_assembly_train_kwargs={'train': True},
-            target_assembly_test_kwargs={'train': False},
-            debug=debug
-        )
-
-
-BENCHMARK_REGISTRY["TVSD_V1_to_V4"] = TVSD_V1_to_V4
-
-
-class TVSD_V1_to_IT(AssemblyBenchmarkScorer):
-    def __init__(self, debug: bool = False):
-        super().__init__(
-            source_assembly_class=TVSDAssemblyV1,
-            target_assembly_class=TVSDAssemblyIT,
-            source_assembly_train_kwargs={'train': True},
-            source_assembly_test_kwargs={'train': False},
-            target_assembly_train_kwargs={'train': True},
-            target_assembly_test_kwargs={'train': False},
-            debug=debug
-        )
-
-
-BENCHMARK_REGISTRY["TVSD_V1_to_IT"] = TVSD_V1_to_IT
-
-
-class TVSD_V4_to_IT(AssemblyBenchmarkScorer):
-    def __init__(self, debug: bool = False):
-        super().__init__(
-            source_assembly_class=TVSDAssemblyV4,
-            target_assembly_class=TVSDAssemblyIT,
-            source_assembly_train_kwargs={'train': True},
-            source_assembly_test_kwargs={'train': False},
-            target_assembly_train_kwargs={'train': True},
-            target_assembly_test_kwargs={'train': False},
-            debug=debug
-        )
-
-
-BENCHMARK_REGISTRY["TVSD_V4_to_IT"] = TVSD_V4_to_IT
-
-# ------------------------------------------------------------------------------
-# Area-to-Area Mapping (Both Monkeys Combined, 10ms Bins)
-# ------------------------------------------------------------------------------
-
-
-class TVSD_V1_to_V4_10ms(AssemblyBenchmarkScorer):
-    def __init__(self, debug: bool = False):
-        super().__init__(
-            source_assembly_class=TVSDAssemblyV110msBins,
-            target_assembly_class=TVSDAssemblyV410msBins,
-            source_assembly_train_kwargs={'train': True},
-            source_assembly_test_kwargs={'train': False},
-            target_assembly_train_kwargs={'train': True},
-            target_assembly_test_kwargs={'train': False},
-            debug=debug
-        )
-
-
-BENCHMARK_REGISTRY["TVSD_V1_to_V4_10ms"] = TVSD_V1_to_V4_10ms
-
-
-class TVSD_V1_to_IT_10ms(AssemblyBenchmarkScorer):
-    def __init__(self, debug: bool = False):
-        super().__init__(
-            source_assembly_class=TVSDAssemblyV110msBins,
-            target_assembly_class=TVSDAssemblyIT10msBins,
-            source_assembly_train_kwargs={'train': True},
-            source_assembly_test_kwargs={'train': False},
-            target_assembly_train_kwargs={'train': True},
-            target_assembly_test_kwargs={'train': False},
-            debug=debug
-        )
-
-
-BENCHMARK_REGISTRY["TVSD_V1_to_IT_10ms"] = TVSD_V1_to_IT_10ms
-
-
-class TVSD_V4_to_IT_10ms(AssemblyBenchmarkScorer):
-    def __init__(self, debug: bool = False):
-        super().__init__(
-            source_assembly_class=TVSDAssemblyV410msBins,
-            target_assembly_class=TVSDAssemblyIT10msBins,
-            source_assembly_train_kwargs={'train': True},
-            source_assembly_test_kwargs={'train': False},
-            target_assembly_train_kwargs={'train': True},
-            target_assembly_test_kwargs={'train': False},
-            debug=debug
-        )
-
-
-BENCHMARK_REGISTRY["TVSD_V4_to_IT_10ms"] = TVSD_V4_to_IT_10ms
-
 # ------------------------------------------------------------------------------
 # Monkey-to-Monkey Mapping (Cross Area, 10ms Bins)
 # ------------------------------------------------------------------------------
@@ -1190,3 +1242,678 @@ class TVSDMonkeyNITtoFV410ms(AssemblyBenchmarkScorer):
 
 
 BENCHMARK_REGISTRY["TVSDMonkeyNITtoFV410ms"] = TVSDMonkeyNITtoFV410ms
+
+# ------------------------------------------------------------------------------
+# Monkey-to-Monkey Mapping (Average to 10ms Bins)
+# ------------------------------------------------------------------------------
+
+# --- Monkey F (Avg) to Monkey N (10ms) ---
+
+
+class TVSDMonkeyFV1toNV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV1,
+            target_assembly_class=TVSDAssemblyMonkeyNV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV1toNV1AvgTo10ms"] = TVSDMonkeyFV1toNV1AvgTo10ms
+
+
+class TVSDMonkeyFV1toNV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV1,
+            target_assembly_class=TVSDAssemblyMonkeyNV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV1toNV4AvgTo10ms"] = TVSDMonkeyFV1toNV4AvgTo10ms
+
+
+class TVSDMonkeyFV1toNITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV1,
+            target_assembly_class=TVSDAssemblyMonkeyNIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV1toNITAvgTo10ms"] = TVSDMonkeyFV1toNITAvgTo10ms
+
+
+class TVSDMonkeyFV4toNV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV4,
+            target_assembly_class=TVSDAssemblyMonkeyNV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV4toNV1AvgTo10ms"] = TVSDMonkeyFV4toNV1AvgTo10ms
+
+
+class TVSDMonkeyFV4toNV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV4,
+            target_assembly_class=TVSDAssemblyMonkeyNV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV4toNV4AvgTo10ms"] = TVSDMonkeyFV4toNV4AvgTo10ms
+
+
+class TVSDMonkeyFV4toNITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV4,
+            target_assembly_class=TVSDAssemblyMonkeyNIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV4toNITAvgTo10ms"] = TVSDMonkeyFV4toNITAvgTo10ms
+
+
+class TVSDMonkeyFITtoNV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFIT,
+            target_assembly_class=TVSDAssemblyMonkeyNV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFITtoNV1AvgTo10ms"] = TVSDMonkeyFITtoNV1AvgTo10ms
+
+
+class TVSDMonkeyFITtoNV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFIT,
+            target_assembly_class=TVSDAssemblyMonkeyNV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFITtoNV4AvgTo10ms"] = TVSDMonkeyFITtoNV4AvgTo10ms
+
+
+class TVSDMonkeyFITtoNITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFIT,
+            target_assembly_class=TVSDAssemblyMonkeyNIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFITtoNITAvgTo10ms"] = TVSDMonkeyFITtoNITAvgTo10ms
+
+
+# --- Monkey N (Avg) to Monkey F (10ms) ---
+
+class TVSDMonkeyNV1toFV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV1,
+            target_assembly_class=TVSDAssemblyMonkeyFV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV1toFV1AvgTo10ms"] = TVSDMonkeyNV1toFV1AvgTo10ms
+
+
+class TVSDMonkeyNV1toFV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV1,
+            target_assembly_class=TVSDAssemblyMonkeyFV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV1toFV4AvgTo10ms"] = TVSDMonkeyNV1toFV4AvgTo10ms
+
+
+class TVSDMonkeyNV1toFITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV1,
+            target_assembly_class=TVSDAssemblyMonkeyFIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV1toFITAvgTo10ms"] = TVSDMonkeyNV1toFITAvgTo10ms
+
+
+class TVSDMonkeyNV4toFV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV4,
+            target_assembly_class=TVSDAssemblyMonkeyFV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV4toFV1AvgTo10ms"] = TVSDMonkeyNV4toFV1AvgTo10ms
+
+
+class TVSDMonkeyNV4toFV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV4,
+            target_assembly_class=TVSDAssemblyMonkeyFV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV4toFV4AvgTo10ms"] = TVSDMonkeyNV4toFV4AvgTo10ms
+
+
+class TVSDMonkeyNV4toFITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV4,
+            target_assembly_class=TVSDAssemblyMonkeyFIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV4toFITAvgTo10ms"] = TVSDMonkeyNV4toFITAvgTo10ms
+
+
+class TVSDMonkeyNITtoFV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNIT,
+            target_assembly_class=TVSDAssemblyMonkeyFV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNITtoFV1AvgTo10ms"] = TVSDMonkeyNITtoFV1AvgTo10ms
+
+
+class TVSDMonkeyNITtoFV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNIT,
+            target_assembly_class=TVSDAssemblyMonkeyFV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNITtoFV4AvgTo10ms"] = TVSDMonkeyNITtoFV4AvgTo10ms
+
+
+class TVSDMonkeyNITtoFITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNIT,
+            target_assembly_class=TVSDAssemblyMonkeyFIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNITtoFITAvgTo10ms"] = TVSDMonkeyNITtoFITAvgTo10ms
+
+
+# --- Same Monkey (Cross Area) Avg to 10ms ---
+
+class TVSDMonkeyFV1toFV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV1,
+            target_assembly_class=TVSDAssemblyMonkeyFV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV1toFV4AvgTo10ms"] = TVSDMonkeyFV1toFV4AvgTo10ms
+
+
+class TVSDMonkeyFV1toFITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV1,
+            target_assembly_class=TVSDAssemblyMonkeyFIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV1toFITAvgTo10ms"] = TVSDMonkeyFV1toFITAvgTo10ms
+
+
+class TVSDMonkeyFV4toFV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV4,
+            target_assembly_class=TVSDAssemblyMonkeyFV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV4toFV1AvgTo10ms"] = TVSDMonkeyFV4toFV1AvgTo10ms
+
+
+class TVSDMonkeyFV4toFITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFV4,
+            target_assembly_class=TVSDAssemblyMonkeyFIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFV4toFITAvgTo10ms"] = TVSDMonkeyFV4toFITAvgTo10ms
+
+
+class TVSDMonkeyFITtoFV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFIT,
+            target_assembly_class=TVSDAssemblyMonkeyFV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFITtoFV1AvgTo10ms"] = TVSDMonkeyFITtoFV1AvgTo10ms
+
+
+class TVSDMonkeyFITtoFV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyFIT,
+            target_assembly_class=TVSDAssemblyMonkeyFV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyFITtoFV4AvgTo10ms"] = TVSDMonkeyFITtoFV4AvgTo10ms
+
+
+class TVSDMonkeyNV1toNV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV1,
+            target_assembly_class=TVSDAssemblyMonkeyNV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV1toNV4AvgTo10ms"] = TVSDMonkeyNV1toNV4AvgTo10ms
+
+
+class TVSDMonkeyNV1toNITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV1,
+            target_assembly_class=TVSDAssemblyMonkeyNIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV1toNITAvgTo10ms"] = TVSDMonkeyNV1toNITAvgTo10ms
+
+
+class TVSDMonkeyNV4toNV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV4,
+            target_assembly_class=TVSDAssemblyMonkeyNV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV4toNV1AvgTo10ms"] = TVSDMonkeyNV4toNV1AvgTo10ms
+
+
+class TVSDMonkeyNV4toNITAvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNV4,
+            target_assembly_class=TVSDAssemblyMonkeyNIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNV4toNITAvgTo10ms"] = TVSDMonkeyNV4toNITAvgTo10ms
+
+
+class TVSDMonkeyNITtoNV1AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNIT,
+            target_assembly_class=TVSDAssemblyMonkeyNV110msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNITtoNV1AvgTo10ms"] = TVSDMonkeyNITtoNV1AvgTo10ms
+
+
+class TVSDMonkeyNITtoNV4AvgTo10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyMonkeyNIT,
+            target_assembly_class=TVSDAssemblyMonkeyNV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDMonkeyNITtoNV4AvgTo10ms"] = TVSDMonkeyNITtoNV4AvgTo10ms
+
+
+# ------------------------------------------------------------------------------
+# Area-to-Area Mapping (Both Monkeys Combined)
+# ------------------------------------------------------------------------------
+
+
+class TVSD_V1_to_V4(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyV1,
+            target_assembly_class=TVSDAssemblyV4,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSD_V1_to_V4"] = TVSD_V1_to_V4
+
+
+class TVSD_V1_to_IT(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyV1,
+            target_assembly_class=TVSDAssemblyIT,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSD_V1_to_IT"] = TVSD_V1_to_IT
+
+
+class TVSD_V4_to_IT(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyV4,
+            target_assembly_class=TVSDAssemblyIT,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSD_V4_to_IT"] = TVSD_V4_to_IT
+
+# ------------------------------------------------------------------------------
+# Area-to-Area Mapping (Both Monkeys Combined, 10ms Bins)
+# ------------------------------------------------------------------------------
+
+
+class TVSD_V1_to_V4_10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyV110msBins,
+            target_assembly_class=TVSDAssemblyV410msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSD_V1_to_V4_10ms"] = TVSD_V1_to_V4_10ms
+
+
+class TVSD_V1_to_IT_10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyV110msBins,
+            target_assembly_class=TVSDAssemblyIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSD_V1_to_IT_10ms"] = TVSD_V1_to_IT_10ms
+
+
+class TVSD_V4_to_IT_10ms(AssemblyBenchmarkScorer):
+    def __init__(self, debug: bool = False):
+        super().__init__(
+            source_assembly_class=TVSDAssemblyV410msBins,
+            target_assembly_class=TVSDAssemblyIT10msBins,
+            source_assembly_train_kwargs={'train': True},
+            source_assembly_test_kwargs={'train': False},
+            target_assembly_train_kwargs={'train': True},
+            target_assembly_test_kwargs={'train': False},
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSD_V4_to_IT_10ms"] = TVSD_V4_to_IT_10ms
+
+# -----------------------------------------------------------------------------
+# TNN Simulation Experiments for Vjepa 2
+# -----------------------------------------------------------------------------
+
+
+class TVSDFullRepeatedTest(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDRepeatedStimulusTestSet,
+            assembly_class=TVSDRepeatedAssemblyFull,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDFullRepeatedTest"] = TVSDFullRepeatedTest
+
+
+class TVSDV1RepeatedTest(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDRepeatedStimulusTestSet,
+            assembly_class=TVSDRepeatedAssemblyV1,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDV1RepeatedTest"] = TVSDV1RepeatedTest
+
+
+class TVSDV4RepeatedTest(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDRepeatedStimulusTestSet,
+            assembly_class=TVSDRepeatedAssemblyV4,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDV4RepeatedTest"] = TVSDV4RepeatedTest
+
+
+class TVSDITRepeatedTest(BenchmarkScore):
+    def __init__(self, model_identifier, layer_name, debug: bool = False, batch_size: int = 4):
+        super().__init__(
+            stimulus_train_class=TVSDStimulusTrainSet,
+            model_identifier=model_identifier,
+            layer_name=layer_name,
+            stimulus_test_class=TVSDRepeatedStimulusTestSet,
+            assembly_class=TVSDRepeatedAssemblyIT,
+            assembly_train_kwargs={'train': True},
+            assembly_test_kwargs={'train': False},
+            batch_size=batch_size,
+            num_workers=16,
+            debug=debug
+        )
+
+
+BENCHMARK_REGISTRY["TVSDITRepeatedTest"] = TVSDITRepeatedTest

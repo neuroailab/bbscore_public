@@ -25,10 +25,10 @@ torch.set_float32_matmul_precision('high')
 
 
 class DINOV2_LSTM:
-    """Loads pre-trained DFM self-supervised vision models."""
+    """Loads pre-trained DINOv2_LSTM models."""
 
     def __init__(self):
-        """Initializes the DFM loader."""
+        """Initializes the DINOv2_LSTM loader."""
         self.model_mappings = {
             "DINOV2_LSTM": "gs://stanford_neuroai_models/lstm_models/dino_lstm.pt",
         }
@@ -107,13 +107,13 @@ class DINOV2_LSTM:
 
     def get_model(self, identifier):
         """
-        Loads a DFM model based on the identifier.
+        Loads a DINOv2_LSTM model based on the identifier.
 
         Args:
-            identifier (str): Identifier for the DFM variant.
+            identifier (str): Identifier for the DINOv2_LSTM variant.
 
         Returns:
-            model: The loaded DFM model.
+            model: The loaded DINOv2_LSTM model.
 
         Raises:
             ValueError: If the identifier is unknown.
@@ -160,10 +160,10 @@ class DINOV2_LSTM:
         )
 
     def postprocess_fn(self, features_np):
-        """Postprocesses DFM model output by flattening features.
+        """Postprocesses DINOv2_LSTM model output by flattening features.
 
         Args:
-            features_np (np.ndarray): Output features from DFM model
+            features_np (np.ndarray): Output features from DINOv2_LSTM model
                 as a numpy array.
 
         Returns:

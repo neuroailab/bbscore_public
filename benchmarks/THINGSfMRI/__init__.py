@@ -1,0 +1,1 @@
+from benchmarks.THINGSfMRI.THINGSfMRIBenchmark import THINGSfMRI

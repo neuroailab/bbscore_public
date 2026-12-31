@@ -17,7 +17,9 @@ def test_pipeline(
     debug: bool,
     use_ridge_smart_memory: bool,
     random_projection: str,
-    aggregation_mode: str
+    aggregation_mode: str,
+    subsample_features_for_alpha: int = None,
+    metric_params: dict = None,
 ):
     """
     Tests the benchmark pipeline with a given model, layer(s), and benchmark.
@@ -99,6 +101,49 @@ def test_pipeline(
     elif random_projection:
         print(
             f"Warning: Benchmark '{benchmark_identifier}' does not support Random Projection. Ignoring.")
+
+    # Set Metric Parameters
+    # metric_params must be in {metric_name: {**kwargs}} form so each metric
+    # only receives kwargs its __init__ actually accepts.
+    # Only metrics whose __init__ accepts subsample_features_for_alpha.
+    SUBSAMPLE_ALPHA_METRICS = {"ridge", "chunked_ridge", "temporal_ridge"}
+    merged_metric_params: dict = {}
+    if metric_params:
+        # Allow two input shapes:
+        #   A) per-metric: {"ridge": {...}, "rsa": {...}}
+        #   B) flat kwargs that the user wants applied to a single metric run.
+        # Detect (B) by checking whether the values look like dicts.
+        is_per_metric = all(isinstance(v, dict)
+                            for v in metric_params.values())
+        if is_per_metric:
+            merged_metric_params = {k: dict(v)
+                                    for k, v in metric_params.items()}
+        elif len(metric_names) == 1:
+            merged_metric_params = {metric_names[0]: dict(metric_params)}
+        else:
+            raise ValueError(
+                "--metric-params must be {metric_name: {kwargs}} when multiple "
+                "metrics are specified. Got flat dict with multiple metrics."
+            )
+
+    if subsample_features_for_alpha is not None:
+        routed = [m for m in metric_names if m in SUBSAMPLE_ALPHA_METRICS]
+        if not routed:
+            print(
+                f"Warning: --subsample-features-for-alpha set but none of "
+                f"{metric_names} accept it (only {sorted(SUBSAMPLE_ALPHA_METRICS)}). Ignoring."
+            )
+        for m in routed:
+            merged_metric_params.setdefault(m, {})[
+                "subsample_features_for_alpha"] = subsample_features_for_alpha
+
+    if merged_metric_params:
+        if hasattr(pipeline, 'set_metric_params'):
+            pipeline.set_metric_params(merged_metric_params)
+            print(f"Metric params set: {merged_metric_params}")
+        else:
+            print(
+                f"Warning: Benchmark '{benchmark_identifier}' does not support set_metric_params. Ignoring.")
 
     # 6. Add Desired Metrics (with compatibility check)
     for metric_name in metric_names:
@@ -204,6 +249,24 @@ if __name__ == "__main__":
         choices=["none", "concatenate", "stack"],
         help="How to combine layers: 'none' (separate), 'concatenate' (feature concat), 'stack' (new dim).",
     )
+    parser.add_argument(
+        "--subsample-features-for-alpha",
+        type=int,
+        default=None,
+        help="If set, subsample this many features for alpha selection in Ridge metrics. Recommended: 2000-5000.",
+    )
+    parser.add_argument(
+        "--metric-params",
+        type=str,
+        default=None,
+        help=(
+            "JSON of per-metric init kwargs, e.g. "
+            "'{\"ridge\": {\"subsample_features_for_alpha\": 5000}, "
+            "\"online_linear_regressor\": {\"n_epochs\": 50}}'. "
+            "A flat dict (e.g. '{\"alphas\": [1,10]}') is only allowed when "
+            "exactly one --metric is specified."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -212,6 +275,12 @@ if __name__ == "__main__":
     if isinstance(layers, list) and len(layers) == 1:
         if " " in layers[0]:
             layers = layers[0].split()
+
+    # Parse metric params JSON if provided
+    metric_params = None
+    if args.metric_params:
+        import json
+        metric_params = json.loads(args.metric_params)
 
     # --- Execute the Pipeline ---
     test_pipeline(
@@ -223,5 +292,7 @@ if __name__ == "__main__":
         debug=args.debug,
         use_ridge_smart_memory=args.use_ridge_smart_memory,
         random_projection=args.random_projection,
-        aggregation_mode=args.aggregation_mode
+        aggregation_mode=args.aggregation_mode,
+        subsample_features_for_alpha=args.subsample_features_for_alpha,
+        metric_params=metric_params,
     )

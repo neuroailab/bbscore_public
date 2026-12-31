@@ -117,7 +117,7 @@ class BenchmarkScore:
 
         self.task = task
         self.metrics = {}
-        self.metric_params = {}
+        self.metric_params = {}  # {metric_name: {kwargs}} per-metric init params
 
         self.assembly_class = assembly_class
         self.assembly_train_kwargs = assembly_train_kwargs or {}
@@ -148,6 +148,22 @@ class BenchmarkScore:
         self.metrics[name] = METRICS[name]
         if metric_params:
             self.metric_params[name] = metric_params
+
+    def set_metric_params(self, params: dict):
+        """Set per-metric init kwargs.
+
+        Expects params in {metric_name: {**kwargs}} form, e.g.
+        {"ridge": {"subsample_features_for_alpha": 5000}}.
+        Kwargs are only passed to the matching metric's constructor,
+        so metrics that don't accept a given kwarg won't crash.
+        """
+        for metric_name, kwargs in params.items():
+            if not isinstance(kwargs, dict):
+                raise TypeError(
+                    f"metric_params[{metric_name!r}] must be a dict, got {type(kwargs).__name__}. "
+                    f"Use format {{metric_name: {{**kwargs}}}}."
+                )
+            self.metric_params.setdefault(metric_name, {}).update(kwargs)
 
     def _process_single_layer_result(self, features_train, features_test, labels_train, labels_test, current_layer_name):
         # Handle dict features (aggregation_mode="none") by extracting the current layer
@@ -200,12 +216,11 @@ class BenchmarkScore:
         n_metrics = len(self.metrics)
         for name, metric_class in self.metrics.items():
             try:
-                extra = self.metric_params.get(name, {})
+                metric_kwargs = dict(self.metric_params.get(name, {}))
                 if ceiling is not None:
-                    metric_instance = metric_class(
-                        ceiling=ceiling, **extra)
-                else:
-                    metric_instance = metric_class(**extra)
+                    metric_kwargs['ceiling'] = ceiling
+
+                metric_instance = metric_class(**metric_kwargs)
                 results[name] = metric_instance.compute(
                     features_train,
                     target_train,
@@ -239,10 +254,14 @@ class BenchmarkScore:
                 merged = {"metrics": prev_metrics, "ceiling": ceiling}
                 if self.aggregation_mode != "none":
                     merged["constituent_layers"] = self.layer_names
-            except Exception:
-                merged = {"metrics": results, "ceiling": ceiling}
+            except (pickle.UnpicklingError, EOFError, KeyError) as e:
+                print(
+                    f"Warning: Could not load existing results file ({e}), creating new one.")
+                # Always use list format for consistency
+                merged = {"metrics": [results], "ceiling": ceiling}
         else:
-            merged = {"metrics": results, "ceiling": ceiling}
+            # Always use list format for consistency
+            merged = {"metrics": [results], "ceiling": ceiling}
             if self.aggregation_mode != "none":
                 merged["constituent_layers"] = self.layer_names
 
@@ -278,7 +297,63 @@ class BenchmarkScore:
                                        num_workers=self.extractor.num_workers, collate_fn=custom_collate)
             batch = next(iter(warmup_loader))
             inputs = batch[0] if isinstance(batch, (list, tuple)) else batch
+            B, T = None, None
+
+            def _infer_bt(x):
+                """Infer (B, T) from common 5D layouts."""
+                if (not isinstance(x, torch.Tensor)) or x.ndim < 5:
+                    return None, None
+                # (B, T, C, H, W)
+                if x.shape[2] in (1, 3):
+                    return int(x.shape[0]), int(x.shape[1])
+                # (B, C, T, H, W)
+                if x.shape[1] in (1, 3):
+                    return int(x.shape[0]), int(x.shape[2])
+                # Fallback: assume (B, T, ...)
+                return int(x.shape[0]), int(x.shape[1])
+
+            def _flatten_5d_to_4d(x):
+                """Flatten temporal dimension into batch for 2D models."""
+                if (not isinstance(x, torch.Tensor)) or x.ndim != 5:
+                    return x
+                # (B, T, C, H, W)
+                if x.shape[2] in (1, 3):
+                    return x.reshape(-1, *x.shape[2:])
+                # (B, C, T, H, W)
+                if x.shape[1] in (1, 3):
+                    b, c, t, h, w = x.shape
+                    return x.permute(0, 2, 1, 3, 4).reshape(b * t, c, h, w)
+                return x.reshape(-1, *x.shape[2:])
+
+            # Mirror extract_features static temporal reshape to avoid 5D inputs to 2D models,
+            # and capture (B, T) so memory estimation accounts for temporal stimuli.
+            if self.extractor.static:
+                if isinstance(inputs, torch.Tensor) and len(inputs.shape) >= 5:
+                    B, T = _infer_bt(inputs)
+                    inputs = _flatten_5d_to_4d(inputs)
+                elif isinstance(inputs, dict):
+                    reshaped = {}
+                    for key, value in inputs.items():
+                        if isinstance(value, torch.Tensor) and len(value.shape) >= 5:
+                            if B is None or T is None:
+                                B, T = _infer_bt(value)
+                            reshaped[key] = _flatten_5d_to_4d(value)
+                        else:
+                            reshaped[key] = value
+                    inputs = reshaped
             _ = self.extractor.get_activations(inputs)
+
+            def _restore_static_time(x):
+                """Restore (B,T,...) shape after flattening time into batch for static models."""
+                if (not self.extractor.static) or B is None or T is None or x is None:
+                    return x
+                if isinstance(x, torch.Tensor):
+                    if x.ndim >= 2 and x.shape[0] == B * T:
+                        return x.reshape((B, T) + tuple(x.shape[1:]))
+                elif isinstance(x, np.ndarray):
+                    if x.ndim >= 2 and x.shape[0] == B * T:
+                        return x.reshape((B, T) + x.shape[1:])
+                return x
 
             # 2. Estimate "Elements per Sample" based on Aggregation Mode
             elements_per_sample = 0
@@ -290,6 +365,7 @@ class BenchmarkScore:
                 for l_name in self.layer_names:
                     raw = self.extractor.features[l_name]
                     processed = self.extractor._process_sequence_features(raw)
+                    processed = _restore_static_time(processed)
                     if isinstance(processed, torch.Tensor):
                         processed = processed.cpu().numpy()
                     shapes.append(processed.shape)  # (B, [T], D)
@@ -317,34 +393,146 @@ class BenchmarkScore:
                 for l_name in self.layer_names:
                     raw = self.extractor.features[l_name]
                     processed = self.extractor._process_sequence_features(raw)
+                    processed = _restore_static_time(processed)
                     size = np.prod(processed.shape[1:])  # Exclude batch
                     if size > max_elements:
                         max_elements = size
                 elements_per_sample = max_elements
 
-            # 3. Calculate Budget (Same logic as original)
+            # 3. Calculate Budget — peak-RAM model of ridge K-fold / eval fit.
+            #
+            # On CCN2 the ridge fit runs through cuml.accel (GPU SVD) for
+            # N_train < D. Dominant simultaneously-live allocations (as
+            # multiples of D, the per-sample feature dim):
+            #   (a) Persistent X_train + X_val:     (N_train + N_test) × D × 8
+            #   (b) sklearn Ridge copy_X (center):           N_train × D × 8
+            #   (c) K-fold fancy-index train/val:            N_train × D × 8
+            #       (only when no stimulus_test — K-fold path)
+            #   (d) SVD / solver intermediate V:             N_train × D × 8
+            #       (cuml.accel svd solver for tall-thin X)
+            #   (e) Ridge.coef_ (or per-alpha set):    eff_n_targets × D × 8
+            #   (f) X^T y intermediate:                eff_n_targets × D × 8
+            # Summed as `bytes_per_D × D`. Small, D-independent constants
+            # (y_train, y_val, y_pred) are subtracted from the budget up front.
+            # If cuml/GPU is unavailable, sklearn falls back to the cholesky
+            # solver which allocates a (D, D) matrix — catastrophic for D >
+            # ~300k. In that case we add a hard cap on D at sqrt(budget / 8).
             rss, avail_gb, total_gb = get_mem_info()
             budget_bytes = avail_gb * (2**30) * self.safety_factor
             byte_f64 = np.dtype(np.float64).itemsize
             N_train = len(self.stimulus_train)
             N_test = len(self.stimulus_test) if self.stimulus_test else 0
 
-            # Rough overhead model
-            overhead_factor = 2.0
-            effective_budget = budget_bytes / overhead_factor
+            # Peek at the target assembly to get the exact n_targets. Loading
+            # neural data is small (~MB) — the cost is negligible vs the gain
+            # in budget accuracy. Fall back to a conservative default only if
+            # the peek fails.
+            n_targets = 10000
+            if self.assembly_class is not None:
+                try:
+                    _peek_asm = self.assembly_class()
+                    _peek_out = _peek_asm.get_assembly(
+                        **self.assembly_train_kwargs)
+                    _peek_target = _peek_out[0]
+                    n_targets = int(np.prod(_peek_target.shape[1:]))
+                    del _peek_asm, _peek_out, _peek_target
+                except Exception as e:
+                    print(
+                        f"⚠️ Smart Memory: target-assembly peek failed ({e}); "
+                        f"using n_targets={n_targets} as fallback.")
 
-            # Simple assumption: targets are small compared to features
-            available_for_features = effective_budget
-            cost_per_sample = elements_per_sample * byte_f64
+            # Inspect the configured ridge metric(s) to decide whether fit
+            # happens on all targets at once (Ridge3DChunkedMetric + eval path
+            # uses run_eval, NOT chunked) or in chunks of `chunk_size`.
+            chunk_size = 4000
+            for m_name, m_params in self.metric_params.items():
+                if 'ridge' in m_name.lower() and 'chunk_size' in m_params:
+                    chunk_size = int(m_params['chunk_size'])
+                    break
 
-            total_needed = (N_train + N_test) * cost_per_sample
-
-            if total_needed > available_for_features:
-                downsample_factor = available_for_features / total_needed
-                print(
-                    f"--- Smart Memory: Downsampling factor set to {downsample_factor:.4f} ---")
+            fit_sees_all_targets = (
+                self.stimulus_test is not None
+                and any(cls.__name__ in (
+                    'Ridge3DChunkedMetric', 'Ridge3DPerBinMetric')
+                    for cls in self.metrics.values())
+            )
+            if fit_sees_all_targets:
+                eff_n_targets = n_targets
             else:
-                print("--- Smart Memory: Sufficient memory, no downsampling. ---")
+                eff_n_targets = min(chunk_size, n_targets)
+
+            # Fancy-index K-fold copy only fires when there's no held-out test
+            # set (run_kfold_cv / run_kfold_cv_chunked split X by index).
+            kfold_extra_rows = N_train if self.stimulus_test is None else 0
+
+            # Per-D bytes: rows (X copies + SVD V) + cols (coef_ / X^T y).
+            #   rows:  persistent X + X_test, Ridge copy_X, K-fold copy,
+            #          cuml SVD V intermediate  (~N_train each).
+            #   cols:  coef_ and X^T y (each eff_n_targets × D).
+            rows_per_D = (N_train + N_test) + N_train + \
+                kfold_extra_rows + N_train
+            cols_per_D = 2.0 * eff_n_targets
+            bytes_per_D = byte_f64 * (rows_per_D + cols_per_D)
+
+            # If no GPU/cuML is reachable, sklearn's default cholesky solver
+            # allocates a (D, D) matrix — we can't fit it in the budget once
+            # D exceeds ~sqrt(budget/8). Detect and apply a hard cap.
+            cuml_gpu_active = False
+            try:
+                import importlib.util
+                if importlib.util.find_spec('cuml') is not None:
+                    import torch as _torch
+                    cuml_gpu_active = bool(_torch.cuda.is_available())
+            except Exception:
+                cuml_gpu_active = False
+
+            # D-independent storage (targets + preds). Bound the total as
+            # ~3× a single (N, n_targets) array: y_train, y_val, y_pred_chunks.
+            constant_bytes = byte_f64 * 3 * (N_train + N_test) * n_targets
+            available_for_features = budget_bytes - constant_bytes
+            if available_for_features <= 0:
+                # Even target/pred storage blows the budget — nothing features
+                # can do. Fall through with a tiny downsample so we at least
+                # finish extraction before the inevitable ridge OOM.
+                downsample_factor = 0.01
+                print(
+                    f"⚠️ Smart Memory: target storage alone "
+                    f"({constant_bytes/2**30:.1f} GB) exceeds budget "
+                    f"({budget_bytes/2**30:.1f} GB). Forcing downsample_factor=0.01.")
+            else:
+                D_allowed = available_for_features / bytes_per_D
+                D_current = float(elements_per_sample)
+                total_needed_gb = (D_current * bytes_per_D +
+                                   constant_bytes) / 2**30
+
+                # Cholesky D² cap (no GPU / cuml path).
+                extra_notes = ""
+                if not cuml_gpu_active:
+                    D_chol_cap = np.sqrt(available_for_features / byte_f64)
+                    if D_allowed > D_chol_cap:
+                        D_allowed = D_chol_cap
+                        extra_notes = (
+                            f" [sklearn cholesky cap: D ≤ √(budget/8) "
+                            f"= {int(D_chol_cap):,}; cuml/GPU not detected]")
+
+                if D_current > D_allowed:
+                    downsample_factor = D_allowed / D_current
+                    print(
+                        f"--- Smart Memory: avail={avail_gb:.0f} GB, "
+                        f"budget={budget_bytes/2**30:.0f} GB (safety={self.safety_factor:.2f}); "
+                        f"peak-RAM model: N_train={N_train}, N_test={N_test}, "
+                        f"n_targets={n_targets}, eff_n_targets={eff_n_targets}, "
+                        f"D={int(D_current):,}; "
+                        f"projected need={total_needed_gb:.1f} GB > budget; "
+                        f"downsample_factor={downsample_factor:.4f} "
+                        f"(D: {int(D_current):,} → {int(D_allowed):,})"
+                        f"{extra_notes} ---")
+                else:
+                    print(
+                        f"--- Smart Memory: avail={avail_gb:.0f} GB, "
+                        f"budget={budget_bytes/2**30:.0f} GB; "
+                        f"projected need={total_needed_gb:.1f} GB ≤ budget; "
+                        f"no downsampling.{extra_notes} ---")
 
         # --- Extraction ---
         print("Extracting features...")
@@ -414,7 +602,7 @@ class AssemblyBenchmarkScorer:
         self.debug = debug
         self.task = task
         self.metrics = {}
-        self.metric_params = {}
+        self.metric_params = {}  # {metric_name: {kwargs}} per-metric init params
 
         self.source_assembly_class = source_assembly_class
         self.target_assembly_class = target_assembly_class
@@ -452,8 +640,17 @@ class AssemblyBenchmarkScorer:
         if metric_params:
             self.metric_params[name] = metric_params
 
-    def run(self):
+    def set_metric_params(self, params: dict):
+        """Set per-metric init kwargs, keyed by metric name."""
+        for metric_name, kwargs in params.items():
+            if not isinstance(kwargs, dict):
+                raise TypeError(
+                    f"metric_params[{metric_name!r}] must be a dict, got {type(kwargs).__name__}. "
+                    f"Use format {{metric_name: {{**kwargs}}}}."
+                )
+            self.metric_params.setdefault(metric_name, {}).update(kwargs)
 
+    def run(self):
         # 1. Load source
         source_assembly = self.source_assembly_class()
         source_train, _ = source_assembly.get_assembly(
@@ -492,12 +689,11 @@ class AssemblyBenchmarkScorer:
         results = {}
         for name, metric_class in self.metrics.items():
             try:
-                extra = self.metric_params.get(name, {})
+                metric_kwargs = dict(self.metric_params.get(name, {}))
                 if ceiling is not None:
-                    metric_instance = metric_class(
-                        ceiling=ceiling, **extra)
-                else:
-                    metric_instance = metric_class(**extra)
+                    metric_kwargs['ceiling'] = ceiling
+
+                metric_instance = metric_class(**metric_kwargs)
                 results[name] = metric_instance.compute(
                     source_train,
                     target_train,

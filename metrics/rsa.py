@@ -1,15 +1,152 @@
-from .base import BaseMetric
-
-import numpy as np
 from typing import Optional, Dict, Union
 
+import numpy as np
 import rsatoolbox
+import rsatoolbox.rdm.calc as _rsatoolbox_calc
 from rsatoolbox.data import Dataset, TemporalDataset
 from rsatoolbox.rdm.calc import calc_rdm, calc_rdm_movie
 from rsatoolbox.rdm.compare import compare
+from rsatoolbox.util.build_rdm import _build_rdms as _rsa_build_rdms
+
+from .base import BaseMetric
 
 # Comparison methods to report
 _COMPARISON_METHODS = ['spearman', 'corr', 'kendall', 'cosine']
+
+
+# ---- rsatoolbox calc_rdm_correlation patch ----
+# Stock rsatoolbox uses np.einsum('ik,jk', ma, ma) without optimize=True,
+# which is single-threaded and 50-300x slower than a BLAS gemm at the
+# (N>=1000, D>=20000) shapes our pipeline produces. Two issues fixed here:
+#   1) Replace einsum with `ma @ ma.T` so MKL/OpenBLAS gemm is used.
+#      Bit-identical Spearman/Kendall/Cosine; Pearson corr at fp64 ULP.
+#   2) Guard zero-norm rows. Stock rsatoolbox divides by 0 when a feature
+#      row is constant (dead ReLU layer for a stimulus, etc.), producing
+#      NaN entries for every pair involving that condition. Our wrapper
+#      then silently masks those pairs from the score, which can bias
+#      Spearman down. Here we clamp those rows to 0 (cosine sim 0,
+#      distance 1) and emit a warning.
+
+
+def _rdm_corr_gpu(ma):
+    """1 - cosine gram of the row-mean-removed matrix, computed on the GPU.
+
+    Streams `ma` to the device in row chunks. Nothing N x D is ever allocated
+    on the host, which is the whole point: the CPU path built two such copies
+    and that -- not the gemm -- is what drove the node into THP direct
+    compaction (see this script's docstring).
+
+    float32 with TF32 disabled, so each block is a true fp32 gemm. Blocks are
+    independent, so the chunking is exact.
+
+    Returns (rdm float32 N x N, n_zero_norm_rows).
+    """
+    import torch
+
+    N, D = ma.shape
+    dev = "cuda"
+    # DTYPE MUST FOLLOW THE INPUT. run_multi_bench calls calc_rdm with
+    # descriptor='conds', which routes through rsatoolbox's average_dataset_by
+    # -- and that upcasts float32 features to float64. Computing in float32
+    # here would not be a ULP difference, it would be ~7e-5 relative at
+    # D=1.47M. Match whatever the host path would have used.
+    tdt = torch.float64 if ma.dtype == np.float64 else torch.float32
+    isz = 8 if tdt is torch.float64 else 4
+    prev_tf32 = torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = False   # fp32 gemm, not TF32
+    bad_rows = np.zeros(N, dtype=bool)
+
+    def _load(i, n):
+        """Rows [i, i+n) mean-removed and L2-normalised, on the device."""
+        X = torch.as_tensor(np.ascontiguousarray(ma[i:i + n]),
+                            dtype=tdt, device=dev)
+        X -= X.mean(dim=1, keepdim=True)
+        nrm = X.norm(dim=1, keepdim=True)
+        zero = (nrm == 0).squeeze(1)
+        if bool(zero.any()):
+            bad_rows[i:i + X.shape[0]] |= zero.cpu().numpy()
+            nrm = torch.where(nrm == 0, torch.ones_like(nrm), nrm)
+        X /= nrm
+        X[zero] = 0.0
+        return X
+
+    try:
+        free = torch.cuda.mem_get_info()[0]
+        budget = free - N * N * isz        # leave room for the gram itself
+        if N * D * isz < budget * 0.45:    # whole matrix fits: one gemm
+            Xn = _load(0, N)
+            K = Xn @ Xn.T
+            del Xn
+        else:
+            K = torch.zeros(N, N, dtype=tdt, device=dev)
+            chunk = max(1, int(budget * 0.20 / (D * isz)))
+            while True:
+                try:
+                    for i in range(0, N, chunk):
+                        Xi = _load(i, chunk)
+                        ni = Xi.shape[0]
+                        for j in range(i, N, chunk):
+                            Xj = Xi if j == i else _load(j, chunk)
+                            nj = Xj.shape[0]
+                            blk = Xi @ Xj.T
+                            K[i:i + ni, j:j + nj] = blk
+                            if i != j:
+                                K[j:j + nj, i:i + ni] = blk.T
+                                del Xj
+                            del blk
+                        del Xi
+                        torch.cuda.empty_cache()
+                    break
+                except torch.cuda.OutOfMemoryError:
+                    if chunk <= 1:
+                        raise
+                    chunk = max(1, chunk // 2)
+                    torch.cuda.empty_cache()
+                    print(f"[rsa] gram OOM, retrying with chunk={chunk}",
+                          flush=True)
+        rdm = (1.0 - K).cpu().numpy()
+        del K
+        torch.cuda.empty_cache()
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = prev_tf32
+
+    return rdm, int(bad_rows.sum())
+
+
+def _rdm_corr_cpu(ma):
+    """Original host path. Kept as the fallback; allocates 2x N x D."""
+    norms = np.sqrt(np.einsum('ij,ij->i', ma, ma))
+    bad = norms == 0
+    n_bad = int(bad.sum())
+    if n_bad:
+        norms_safe = np.where(bad, 1.0, norms)
+        ma = ma / norms_safe[:, None]
+        ma[bad] = 0.0
+    else:
+        ma = ma / norms[:, None]
+    return 1.0 - (ma @ ma.T), n_bad
+
+
+def _fast_calc_rdm_correlation(dataset, descriptor=None):
+    # remove_mean=False here: the GPU path does the row-mean removal on the
+    # device. That alone drops one full N x D host copy.
+    ma, desc = _rsatoolbox_calc._parse_input(
+        dataset, descriptor, remove_mean=False)
+    try:
+        rdm, n_bad = _rdm_corr_gpu(ma)
+    except Exception as e:
+        print(f"[rsa] GPU RDM unavailable ({e}); falling back to host path",
+              flush=True)
+        ma = ma - ma.mean(axis=1, keepdims=True)
+        rdm, n_bad = _rdm_corr_cpu(ma)
+    if n_bad:
+        print(f"[rsa] WARNING: {n_bad} zero-variance feature rows "
+              "clamped (NaN-safe); pair distances involving them = 1.0")
+    return _rsa_build_rdms(rdm, dataset, 'correlation', descriptor, desc)
+
+
+_rsatoolbox_calc.calc_rdm_correlation = _fast_calc_rdm_correlation
+# ---- end patch ----
 
 
 class RSAMetric(BaseMetric):

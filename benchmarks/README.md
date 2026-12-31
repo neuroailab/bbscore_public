@@ -10,7 +10,6 @@ python -c "from benchmarks import BENCHMARK_REGISTRY; print(list(BENCHMARK_REGIS
 
 Common benchmarks include:
 *   **NSD (Natural Scenes Dataset):** `NSDV1Shared`, `NSDV2Shared`...
-*   **Algonauts:** `Algonauts2025Full`
 *   **Primate Data:** `MajajHong2015V4`, `FreemanZiemba2013V1`
 
 ## Adding a New Benchmark

@@ -4,6 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import moten
 from moten import core
+from PIL import Image
 
 
 class MotionEnergyModule(nn.Module):
@@ -157,7 +158,12 @@ class MotionEnergyLoader:
         self.MODEL_ID = "motion-energy"
 
     def preprocess_fn(self, input_data):
-        if isinstance(input_data, list):
+        if isinstance(input_data, Image.Image):
+            # Single PIL Image - convert to array with batch dimension
+            frames = np.array(input_data.convert(
+                "RGB").resize(self.frame_size))
+            frames = frames[np.newaxis, ...]
+        elif isinstance(input_data, list):
             # (T, H, W, C) -> (T, H, W)
             frames = [np.array(img.convert("RGB").resize(
                 self.frame_size)) for img in input_data]
@@ -168,7 +174,7 @@ class MotionEnergyLoader:
                 frames = frames[np.newaxis, ...]
         else:
             raise ValueError(
-                "Input must be a list of PIL Images or a numpy array.")
+                "Input must be a PIL Image, a list of PIL Images, or a numpy array.")
 
         # Convert to luminance
         luminance = moten.io.imagearray2luminance(frames, size=self.frame_size)
@@ -182,6 +188,7 @@ class MotionEnergyLoader:
             vhsize=self.frame_size, fps=self.fps)
         model = MotionEnergyModule(pyramid)
         model.eval()
+        model = torch.compile(model)
         return model
 
     def postprocess_fn(self, features_np):

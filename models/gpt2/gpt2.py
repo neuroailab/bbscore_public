@@ -19,7 +19,11 @@ class GPT2:
             "GPT2-Small": ("gpt2"),
             "GPT2-Medium": ("gpt2-medium"),
             "GPT2-Large": ("gpt2-large"),
-            "GPT2-XL": ("gpt2-xl")
+            "GPT2-XL": ("gpt2-xl"),
+            # Full-sequence variant of GPT2-XL: identical weights, but
+            # postprocess_fn keeps the entire (B, T, D) token block instead of
+            # reducing to the last word (see postprocess_fn / _return_full).
+            "GPT2-XL-full": ("gpt2-xl"),
         }
 
         self.tokenizer = AutoTokenizer.from_pretrained('gpt2')
@@ -30,7 +34,10 @@ class GPT2:
         self.context_length = 1024  # gpt2 context length
         # Current processor
         self.static = False
+        self.modality = "text"
         self._pending_alignment: Deque[Dict[str, Any]] = deque()
+        # Set True by get_model when a "-full" identifier is requested.
+        self._return_full = False
 
     @staticmethod
     def _strip_token(token: str) -> str:
@@ -174,6 +181,11 @@ class GPT2:
         for prefix, model_params in self.model_mappings.items():
             if identifier == prefix:
                 model = AutoModelForCausalLM.from_pretrained(model_params)
+                # Full-sequence variants carry a "-full" suffix.
+                self._return_full = prefix.endswith("-full")
+                # get_model_instance() discards this return value and reads
+                # self.model, so persist the model on the instance.
+                self.model = model
                 return model
 
     def postprocess_fn(self, features):
@@ -187,6 +199,15 @@ class GPT2:
                 1) * features.size(2), features.size(3))
 
         if features.dim() != 3:
+            return features
+
+        # Full-sequence variant: keep the whole (B, T, D) token block (no
+        # token->word alignment, no last-word reduction), mirroring roberta.
+        # Drain this batch's alignment metadata so the deque stays in sync.
+        if self._return_full:
+            for _ in range(features.size(0)):
+                if self._pending_alignment:
+                    self._pending_alignment.popleft()
             return features
 
         aligned_batch: List[torch.Tensor] = []

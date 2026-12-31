@@ -165,7 +165,9 @@ class PREDRNN:
             if total_size != 0 and progress_bar.n != total_size:
                 raise RuntimeError("Could not download file")
 
-        self.model.load_state_dict(torch.load(weight_path, map_location="cpu"))
+        self.model.load_state_dict(
+            torch.load(weight_path, map_location="cpu",
+                       weights_only=False))
         self.model = self.model.half()
         self.model = torch.compile(self.model)
         self.model.eval()

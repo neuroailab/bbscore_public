@@ -8,8 +8,18 @@ import soundfile as sf
 from collections import defaultdict
 from typing import Optional, List, Union, Callable, Dict, Tuple
 from data.base import BaseDataset
+from data.utils import reliability_of_mean
 
 logger = logging.getLogger(__name__)
+
+# The one story with repeated runs (10 for UTS01-03, 5 for UTS04-08).
+# Its file holds the run mean ('data') and the runs themselves
+# ('individual_repeats'). The TR benchmarks test on its run mean, and
+# its runs give their ceiling.
+TEST_STORY = "wheretheressmoke"
+# Voxels whose test-story reliability is at or below this are not
+# scored by the TR benchmarks.
+CEILING_THRESHOLD = 0.15
 
 
 class LeBel2023StimulusSet(BaseDataset):
@@ -125,7 +135,7 @@ class LeBel2023Assembly(BaseDataset):
         Returns:
             fmri_data: (n_stories, n_voxels) - AVERAGED over time for now to match benchmark structure
                        OR concatenated time series if benchmark supports it.
-            noise_ceiling: (n_voxels,)
+            noise_ceiling: None (see the end of this method)
         """
         if subjects is not None:
             if isinstance(subjects, str):
@@ -277,40 +287,10 @@ class LeBel2023Assembly(BaseDataset):
 
         print(f"DEBUG: Final fmri_data shape: {fmri_data.shape}")
 
-        # Noise ceiling: within-subject split-half reliability.
-        # Precomputed by compute_splithalf_ceiling.py from repeated
-        # presentations of 'wheretheressmoke'. Per-voxel Pearson
-        # correlation between odd/even run halves with Spearman-Brown
-        # correction. Falls back to np.ones if file not found.
-        n_voxels = fmri_data.shape[1]
-        ncsnr = self._load_ceiling(n_voxels)
-
-        return fmri_data, ncsnr
-
-    def _load_ceiling(self, n_voxels):
-        """Load precomputed per-voxel split-half reliability ceiling."""
-        ceiling_path = os.path.join(
-            os.path.dirname(__file__),
-            "lebel2023_ceiling_splithalf.npz")
-        if not os.path.exists(ceiling_path):
-            print("Warning: Split-half ceiling file not found, "
-                  "using placeholder ceiling=1.0")
-            return np.ones(n_voxels, dtype=np.float32)
-
-        data = np.load(ceiling_path, allow_pickle=True)
-        subj = self.subjects[0]
-        if subj in data:
-            ceiling = data[subj].astype(np.float32)
-            ceiling = np.clip(ceiling, 1e-3, None)
-            print(f"Loaded split-half ceiling for {subj}: "
-                  f"median={np.median(ceiling):.4f}, "
-                  f"mean={np.mean(ceiling):.4f}")
-            return ceiling
-        else:
-            print(
-                f"Warning: No ceiling for {subj}, "
-                "using placeholder ceiling=1.0")
-            return np.ones(n_voxels, dtype=np.float32)
+        # No ceiling. Each sample is one story's time-averaged
+        # response, and only one story was repeated, so how reliable
+        # story averages are across stories cannot be estimated.
+        return fmri_data, None
 
     def __len__(self):
         # Placeholder or compute
@@ -548,16 +528,23 @@ class LeBel2023TRAssembly(BaseDataset):
 
         Returns:
             story_data: dict mapping story_name -> (n_TRs, n_voxels)
-            ceiling: (n_voxels,) per-voxel noise ceiling
-            ceiling_mask: (n_voxels,) bool — voxels with reliable ceiling
-            per_tr_ceiling: (n_TRs_ceiling,) per-TR spatial ceiling or None
+            ceiling: (n_voxels,) reliability of each voxel's
+                TEST_STORY run mean (see _ceiling_from_repeats)
+            ceiling_mask: (n_voxels,) bool, ceiling > CEILING_THRESHOLD
+            per_tr_ceiling: (n_TRs,) reliability of each TEST_STORY
+                TR's pattern over the masked voxels, or None for
+                several subjects
         """
         # Accumulate per-story data across subjects
         # For multiple subjects: concatenate along voxel axis
         merged_story_data: Dict[str, List[np.ndarray]] = defaultdict(list)
 
+        repeat_files = []
         for subj in self.subjects:
             hf5_files = self._ensure_data_downloaded(subj)
+            repeat_files.append([
+                f for f in hf5_files
+                if self._extract_story_name(f) == TEST_STORY])
 
             # Group files by story name
             story_files: Dict[str, List[str]] = defaultdict(list)
@@ -611,13 +598,8 @@ class LeBel2023TRAssembly(BaseDataset):
         # Determine voxel count from first story
         n_voxels = next(iter(story_data.values())).shape[1]
 
-        # Noise ceiling: within-subject split-half reliability.
-        # Precomputed by compute_splithalf_ceiling.py from repeated
-        # presentations of 'wheretheressmoke'. Per-voxel Pearson
-        # correlation between odd/even run halves with Spearman-Brown
-        # correction. Voxels with ceiling <= 0.15 are excluded.
-        ceiling, ceiling_mask, per_tr_ceiling = self._load_ceiling(
-            n_voxels)
+        ceiling, ceiling_mask, per_tr_ceiling = (
+            self._ceiling_from_repeats(repeat_files, n_voxels))
 
         total_trs = sum(v.shape[0] for v in story_data.values())
         print(f"Loaded {len(story_data)} stories, "
@@ -625,65 +607,44 @@ class LeBel2023TRAssembly(BaseDataset):
 
         return story_data, ceiling, ceiling_mask, per_tr_ceiling
 
-    def _load_ceiling(self, n_voxels):
-        """Load precomputed split-half reliability ceilings.
+    def _ceiling_from_repeats(self, repeat_files, n_voxels):
+        """Ceilings of the TEST_STORY run mean, from its runs.
 
-        Returns per-voxel ceiling, ceiling mask, and per-TR spatial
-        ceiling. Per-voxel ceiling is used for global metric
-        normalization; per-TR spatial ceiling normalizes per-TR
-        spatial correlations.
-
-        Both are computed via split-half correlation of repeated
-        presentations of 'wheretheressmoke' with Spearman-Brown
-        correction. Voxels with ceiling <= 0.15 are excluded.
+        The scored target is the mean over all n runs of TEST_STORY.
+        Its reliability (the bound on R^2) is the split-half of the
+        runs, Spearman-Brown to n: per voxel across TRs, and per TR
+        across the voxels above CEILING_THRESHOLD. Subjects are
+        joined along voxels like the data; the per-TR ceiling is
+        only made for one subject (run counts differ, 10 or 5).
         """
-        ceiling_path = os.path.join(
-            os.path.dirname(__file__),
-            "lebel2023_ceiling_splithalf.npz")
-        subj = self.subjects[0]
-        CEILING_THRESHOLD = 0.15
-
-        if not os.path.exists(ceiling_path):
-            print("Warning: Split-half ceiling file not found, "
-                  "using placeholder ceiling=1.0")
-            return (np.ones(n_voxels, dtype=np.float32),
-                    np.ones(n_voxels, dtype=bool),
-                    None)
-
-        data = np.load(ceiling_path, allow_pickle=True)
-        if subj not in data:
-            print(f"Warning: No ceiling for {subj}, "
-                  "using placeholder ceiling=1.0")
-            return (np.ones(n_voxels, dtype=np.float32),
-                    np.ones(n_voxels, dtype=bool),
-                    None)
-
-        ceiling = data[subj].astype(np.float32)
-
-        ceiling_mask = ceiling > CEILING_THRESHOLD
-        n_kept = ceiling_mask.sum()
-        print(f"Split-half ceiling for {subj}: "
-              f"median={np.median(ceiling[ceiling_mask]):.4f}, "
-              f"{n_kept}/{len(ceiling)} voxels above {CEILING_THRESHOLD} "
-              f"({100 * n_kept / len(ceiling):.1f}%)")
-
-        ceiling = np.clip(ceiling, 1e-3, None)
-
-        # Per-TR spatial ceiling (one value per TR of the repeated
-        # story). Used to normalize per-TR spatial correlations.
-        per_tr_key = f'{subj}_per_tr_spatial'
-        per_tr_ceiling = None
-        if per_tr_key in data:
-            per_tr_ceiling = data[per_tr_key].astype(np.float32)
-            per_tr_ceiling = np.clip(per_tr_ceiling, 1e-3, None)
-            print(f"Per-TR spatial ceiling for {subj}: "
-                  f"median={np.median(per_tr_ceiling):.4f}, "
-                  f"{len(per_tr_ceiling)} TRs")
-        else:
-            print("Warning: Per-TR spatial ceiling not found. "
-                  "Regenerate with compute_splithalf_ceiling.py")
-
-        return ceiling, ceiling_mask, per_tr_ceiling
+        ceilings, per_tr_ceiling = [], None
+        for subj, files in zip(self.subjects, repeat_files):
+            if len(files) != 1:
+                raise FileNotFoundError(
+                    f"{subj}: expected one {TEST_STORY}.hf5, "
+                    f"found {len(files)}")
+            with h5py.File(files[0], "r") as hf:
+                reps = np.nan_to_num(
+                    hf["individual_repeats"][:].astype(np.float32))
+            n = reps.shape[0]
+            rng = np.random.default_rng(0)
+            rho = reliability_of_mean(reps, n, rng=rng)
+            ceilings.append(rho.astype(np.float32))
+            if len(self.subjects) == 1:
+                keep = rho > CEILING_THRESHOLD
+                # TRs as units, kept voxels as conditions.
+                per_tr_ceiling = reliability_of_mean(
+                    reps[:, :, keep].transpose(0, 2, 1), n,
+                    rng=rng).astype(np.float32)
+            print(f"{subj}: ceiling from {n} runs of {TEST_STORY}, "
+                  f"median {np.median(rho):.4f}, "
+                  f"{int((rho > CEILING_THRESHOLD).sum())}/{rho.size} "
+                  f"voxels above {CEILING_THRESHOLD}")
+        ceiling = np.concatenate(ceilings)
+        if ceiling.size != n_voxels:
+            raise ValueError(
+                f"ceiling has {ceiling.size} voxels, data {n_voxels}")
+        return ceiling, ceiling > CEILING_THRESHOLD, per_tr_ceiling
 
     def __len__(self):
         return 27

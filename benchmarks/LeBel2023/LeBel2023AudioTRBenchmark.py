@@ -1,31 +1,31 @@
 """
 LeBel2023 TR-level benchmark for audio stimuli.
 
+Split
+-----
+Ridge is fit on every story except TEST_STORY ('wheretheressmoke')
+and scored on TEST_STORY, whose target is the mean of its repeated
+runs (10 for UTS01-03, 5 for UTS04-08).
+
 Noise ceiling
 -------------
-Two noise ceilings are computed via within-subject split-half
-reliability from repeated presentations of 'wheretheressmoke'
-(see compute_splithalf_ceiling.py):
+Both ceilings are reliabilities (the bound on R^2) of that run mean,
+made from the runs by LeBel2023TRAssembly._ceiling_from_repeats:
+split-half over runs, Spearman-Brown to the run count.
 
-Per-voxel ceiling (for global metrics):
-  1. Split runs into odd/even halves, average each half.
-  2. Per-voxel Pearson correlation between the two halves.
-  3. Spearman-Brown correction: r_ceiling = 2*r / (1 + r).
+Per-voxel ceiling (global metrics): across the TRs of TEST_STORY.
+Per-TR spatial ceiling (per-TR metrics): across the kept voxels at
+each TR. The median over TRs is the normalizing constant.
 
-Per-TR spatial ceiling (for per-TR metrics):
-  1. Same split-half averaging as above.
-  2. Per-TR spatial correlation between the two halves.
-  3. Spearman-Brown correction.
-  Median across TRs used as normalizing constant (TR positions
-  don't correspond across different stories).
+Scores are put on the same scale before dividing: R^2 by the
+ceiling itself, the Spearman-Brown-form Pearson scores by 2c/(1+c)
+with c = sqrt(ceiling) (metrics.utils.ceiling_for).
 
-Voxels with ceiling <= 0.15 are excluded. This retains 26-47% of
-whole-brain voxels depending on subject. All scoring operates on
-ceiling-filtered voxels only: ridge regression runs on the subset,
-and spatial masks (whole-brain, language, region groups) are mapped
-into the filtered voxel space before ridge.
-
-The precomputed ceilings are stored in data/lebel2023_ceiling_splithalf.npz.
+Voxels with ceiling <= CEILING_THRESHOLD (0.15) are excluded (38% of
+voxels kept for UTS01). All scoring operates on ceiling-filtered
+voxels only: ridge regression runs on the subset, and spatial masks
+(whole-brain, language, region groups) are mapped into the filtered
+voxel space before ridge.
 """
 import os
 import pickle
@@ -37,18 +37,17 @@ from typing import Union, List, Optional
 from scipy.spatial.distance import pdist
 from scipy.stats import spearmanr
 from sklearn.datasets import get_data_home
-from sklearn.model_selection import GroupKFold
-from sklearn.linear_model import RidgeCV
-from sklearn.metrics import r2_score
 
 from data.LeBel2023 import (
     LeBel2023AudioTRStimulusSet, LeBel2023TRAssembly,
-    LeBel2023FreeSurferLabels, RegionMapper,
+    LeBel2023FreeSurferLabels, RegionMapper, TEST_STORY,
 )
 from metrics import METRICS
-from metrics.utils import pearson_correlation_scorer
+from metrics.utils import ceiling_for
 from models import get_model_class_and_id
 from benchmarks import BENCHMARK_REGISTRY
+from benchmarks.LeBel2023.LeBel2023TRBenchmark import (
+    heldout_story_ridge)
 
 
 class LeBel2023AudioTRBenchmark:
@@ -62,7 +61,7 @@ class LeBel2023AudioTRBenchmark:
     3. Load fMRI time series per story (no temporal averaging)
     4. Apply HRF delay (shift features forward by hrf_delay TRs)
     5. Concatenate all stories' TRs
-    6. Run ridge regression with story-level GroupKFold CV
+    6. Fit ridge on all stories but TEST_STORY; score on it
     7. Apply language mask (threshold on prediction correlation)
     """
 
@@ -73,7 +72,7 @@ class LeBel2023AudioTRBenchmark:
         subject_id: str = 'UTS01',
         tr_duration: float = 2.0,
         hrf_delay: int = 2,
-        n_cv_folds: int = 5,
+        test_story: str = TEST_STORY,
         lang_mask_threshold: float = 0.05,
         batch_size: Union[int, List[int]] = None,
         debug: bool = False,
@@ -84,7 +83,7 @@ class LeBel2023AudioTRBenchmark:
         self.subject_id = subject_id
         self.tr_duration = tr_duration
         self.hrf_delay = hrf_delay
-        self.n_cv_folds = n_cv_folds
+        self.test_story = test_story
         self.lang_mask_threshold = lang_mask_threshold
         self.model_identifier = model_identifier
 
@@ -447,8 +446,12 @@ class LeBel2023AudioTRBenchmark:
                     print(f"  {grp}: {int(mask.sum())} voxels")
 
             # --- Run ridge with all spatial masks ---
-            fold_scores = self._run_group_kfold(
-                X, y, groups, spatial_masks=spatial_masks)
+            if self.test_story not in stimulus_set.story_names:
+                raise ValueError(f"No stimuli for {self.test_story}")
+            fold_scores = heldout_story_ridge(
+                X, y, groups,
+                stimulus_set.story_names.index(self.test_story),
+                spatial_masks=spatial_masks)
 
             median_pearson = np.median(
                 fold_scores['pearson'], axis=0)
@@ -458,12 +461,15 @@ class LeBel2023AudioTRBenchmark:
                          else 'ridge')
 
             # --- Level 1: Global metrics ---
+            # Pearson scores are 2r/(1+r) (pearson_correlation_scorer):
+            # put the reliability on that scale first.
+            pearson_ceiling = ceiling_for(ceiling_filtered, 'sb_r')
             results[ridge_key] = {
                 'n_ceiling_voxels': n_cm,
                 'final_pearson_unceiled': float(
                     np.median(median_pearson)),
                 'final_pearson_ceiled': float(
-                    np.median(median_pearson / ceiling_filtered)),
+                    np.median(median_pearson / pearson_ceiling)),
                 'final_r2_unceiled': float(
                     np.median(median_r2)),
                 'final_r2_ceiled': float(
@@ -481,7 +487,7 @@ class LeBel2023AudioTRBenchmark:
                     np.median(median_pearson[mask]))
                 results[ridge_key][f'{grp}_pearson_ceiled'] = float(
                     np.median(median_pearson[mask]
-                              / ceiling_filtered[mask]))
+                              / pearson_ceiling[mask]))
                 results[ridge_key][f'{grp}_n_voxels'] = n_grp
 
             r = results[ridge_key]
@@ -497,24 +503,26 @@ class LeBel2023AudioTRBenchmark:
                       f"{r['language_pearson_ceiled']:.4f}")
 
             # Build story index -> name mapping
-            used_stories = [
-                s for s in stimulus_set.story_names
-                if s in story_fmri]
+            # Labels are positions in stimulus_set.story_names.
             story_idx_to_name = {
-                i: name for i, name in enumerate(used_stories)}
+                i: name for i, name in enumerate(stimulus_set.story_names)
+                if name in story_fmri}
             results[ridge_key]['story_names'] = story_idx_to_name
+            results[ridge_key]['test_story'] = self.test_story
 
             # --- Levels 2-4: Per-TR spatial results ---
             per_tr = fold_scores['per_tr_spatial']
             per_tr_groups = fold_scores['per_tr_groups']
 
-            # Per-TR spatial ceiling: median reliability across TRs
-            # of repeated stimulus. Used as a single normalizing
-            # constant since TR positions don't match across stories.
+            # Per-TR spatial ceiling: median reliability across the
+            # TRs of the test story, used as one normalizing constant.
             tr_ceil = None
             if per_tr_ceiling is not None:
-                tr_ceil = float(np.median(per_tr_ceiling))
-                results[ridge_key]['per_tr_ceiling'] = tr_ceil
+                # Stored as the median reliability; divide the
+                # Spearman-Brown-form per-TR scores by its sb_r form.
+                tr_rho = float(np.median(per_tr_ceiling))
+                results[ridge_key]['per_tr_ceiling'] = tr_rho
+                tr_ceil = float(ceiling_for(tr_rho, 'sb_r'))
 
             # Build per-story TR traces (Level 4)
             per_story_traces = {}
@@ -640,89 +648,3 @@ class LeBel2023AudioTRBenchmark:
         print(f"Results saved to {results_file}")
 
         return merged
-
-    def _run_group_kfold(self, X, y, groups, spatial_masks=None):
-        """
-        Ridge regression with GroupKFold CV (stories as groups).
-
-        y is already filtered to ceiling voxels.
-
-        Args:
-            spatial_masks: dict of {name: bool_mask} over the
-                filtered voxel space. Per-TR spatial correlation is
-                computed for each mask.
-
-        Returns:
-            dict with:
-              'pearson': (n_folds, n_voxels)
-              'r2': (n_folds, n_voxels)
-              'per_tr_spatial': {mask_name: (n_total_TRs,)}
-              'per_tr_groups': (n_total_TRs,)
-        """
-        if spatial_masks is None:
-            spatial_masks = {
-                'whole_brain': np.ones(y.shape[1], dtype=bool)}
-
-        n_unique_groups = len(np.unique(groups))
-        n_splits = min(self.n_cv_folds, n_unique_groups)
-
-        if n_splits < 2:
-            raise ValueError(
-                f"Need at least 2 story groups for CV, "
-                f"got {n_unique_groups}")
-
-        gkf = GroupKFold(n_splits=n_splits)
-
-        alphas = [1e-6, 1e-4, 1e-2, 1.0, 10.0,
-                  100.0, 1e4, 1e6]
-
-        pearson_scores = []
-        r2_scores = []
-
-        n_total = X.shape[0]
-        per_tr_spatial = {
-            name: np.full(n_total, np.nan)
-            for name in spatial_masks}
-        per_tr_groups = groups.copy()
-
-        for fold_idx, (train_idx, val_idx) in enumerate(
-                gkf.split(X, y, groups)):
-            print(f"  Fold {fold_idx + 1}/{n_splits}: "
-                  f"train={len(train_idx)}, val={len(val_idx)}")
-
-            X_train, X_val = X[train_idx], X[val_idx]
-            y_train, y_val = y[train_idx], y[val_idx]
-
-            model = RidgeCV(alphas=alphas, store_cv_results=False)
-            model.fit(X_train, y_train)
-            preds = model.predict(X_val)
-
-            # Per-voxel Pearson correlation
-            fold_pearson = np.array([
-                pearson_correlation_scorer(y_val[:, i], preds[:, i])
-                for i in range(y.shape[1])
-            ])
-            pearson_scores.append(fold_pearson)
-
-            # Per-voxel R2
-            fold_r2 = np.array([
-                r2_score(y_val[:, i], preds[:, i])
-                for i in range(y.shape[1])
-            ])
-            r2_scores.append(fold_r2)
-
-            # Per-TR spatial correlation for each mask
-            for mask_name, mask in spatial_masks.items():
-                p_v = preds[:, mask]
-                y_v = y_val[:, mask]
-                for local_i, global_i in enumerate(val_idx):
-                    per_tr_spatial[mask_name][global_i] = (
-                        pearson_correlation_scorer(
-                            y_v[local_i], p_v[local_i]))
-
-        return {
-            'pearson': np.array(pearson_scores),
-            'r2': np.array(r2_scores),
-            'per_tr_spatial': per_tr_spatial,
-            'per_tr_groups': per_tr_groups,
-        }

@@ -12,17 +12,23 @@ class TestBaseMetric(unittest.TestCase):
                 # return dummy scores
                 return {"score": np.array([1.0, 2.0, 3.0])}
 
+            def compute(self, *args, **kwargs):
+                return {}
+
         # Test without ceiling
         metric_no_ceiling = DummyMetric()
         scores = np.array([1.0, 2.0, 3.0])
         self.assertTrue(np.allclose(
             metric_no_ceiling.apply_ceiling(scores), scores))
 
-        # Test with ceiling
-        metric_with_ceiling = DummyMetric(ceiling=2.0)
-        expected_ceiled_scores = np.array([0.5, 1.0, 1.5])
+        # Test with ceiling: a reliability of 0.25 is the R^2 bound;
+        # the Spearman-Brown Pearson bound is 2c/(1+c) with c = 0.5.
+        metric_with_ceiling = DummyMetric(ceiling=0.25)
         self.assertTrue(np.allclose(
-            metric_with_ceiling.apply_ceiling(scores), expected_ceiled_scores))
+            metric_with_ceiling.apply_ceiling(scores, "r2"), scores / 0.25))
+        self.assertTrue(np.allclose(
+            metric_with_ceiling.apply_ceiling(scores, "pearson"),
+            scores / (2 * 0.5 / 1.5)))
 
     def test_compute(self):
         # Create dummy metric for compute test

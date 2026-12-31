@@ -28,12 +28,20 @@ class OnlineFeatureExtractor:
         self.sequence_mode = sequence_mode
         self._has_printed_static_warning = False  # Flag to control printing
 
-        if not any(name == layer_name for name, _ in self.model.named_modules()):
-            raise ValueError(
-                f"Layer {layer_name} not found in model {self.model.__class__.__name__}. "
-                f"Available layers: {[n for n, _ in self.model.named_modules()]}. \n"
-                f"Model: {self.model}"
-            )
+        # Auto-resolve _orig_mod prefix for torch.compile'd models
+        available_layers = [name for name, _ in self.model.named_modules()]
+        if layer_name not in available_layers:
+            orig_mod_name = f"_orig_mod.{layer_name}"
+            if orig_mod_name in available_layers:
+                print(
+                    f"Layer '{layer_name}' not found, using '{orig_mod_name}' (torch.compile wrapper).")
+                self.layer_name = orig_mod_name
+            else:
+                raise ValueError(
+                    f"Layer {layer_name} not found in model {self.model.__class__.__name__}. "
+                    f"Available layers: {available_layers}. \n"
+                    f"Model: {self.model}"
+                )
 
         self.model.eval()
         self.model.to(device)
@@ -63,7 +71,9 @@ class OnlineFeatureExtractor:
         self.features_hook_output = []  # Clear for current batch
         if isinstance(inputs, torch.Tensor):
             inputs = inputs.to(self.device)
-        with torch.inference_mode(), torch.amp.autocast('cuda'):
+        device_type = torch.device(self.device).type
+        autocast_enabled = device_type == "cuda"
+        with torch.inference_mode(), torch.amp.autocast(device_type, enabled=autocast_enabled):
             self.model(inputs)  # This triggers the hook
 
     @classmethod

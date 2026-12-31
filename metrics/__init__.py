@@ -1,16 +1,25 @@
 from .base import BaseMetric
 from .base_online import OnlineMetric
-from .ridge import RidgeMetric, TorchRidgeMetric, Ridge3DChunkedMetric, InverseRidgeChunkedMetric
-from .ridge import RidgeAutoMetric, TorchLassoMetric, TorchElasticMetric
+from .behavioral_classifier import BehavioralRegressionMetric, TorchBehavioralRegressionMetric
+from .ridge import RidgeMetric, TorchRidgeMetric, RidgeChunkedMetric, Ridge3DChunkedMetric, Ridge3DPerBinMetric, Ridge3DKernelMetric, InverseRidgeChunkedMetric
+from .ridge import RidgeAutoMetric, TorchLassoMetric, TorchElasticMetric, TorchWoodburyMetric, TorchBlockMetric
+from .kernel_ridge import KernelRidgeMetric, InverseKernelRidgeMetric
+from .macaque import RidgeExperimentsMetric
 from .pls import PLSMetric
 from .bidirectional import BidirectionalMappingMetric
 from .one_to_one import OneToOneMappingMetric
 from .soft_matching import SoftMatchingMetric
+from .soft_matching_pairwise import PairwiseSoftMatchingMetric
+from .soft_matching_fullsum import FullSumSoftMatchingMetric
 from .semi_matching import SemiMatchingMetric
-from .rsa import RSAMetric, TemporalRSAMetric
+from .sgd_regressor import SGDMetric
+from .rsa import RSAMetric, TemporalRSAMetric, RepetitionRSAMetric, DynamicRSAMetric, TemporalRepetitionRSAMetric
+from .cka import CKAMetric
 from .versa import VeRSAMetric
+from .effective_dim import EffectiveDimMetric
 from .online_mappers import OnlineLinearClassifier, OnlineLinearRegressor
-from .online_mappers import OnlineTransformerClassifier
+from .online_mappers import OnlineTransformerClassifier, OnlineTransformerRegressor, OnlineNeuralTransformerRegressor
+from .online_mappers import OnlineAttentionRegressor, OnlineClosedFormRidge
 from .orientation_selectivity import OrientationSelectivity
 from .physion import OnlinePhysionContactDetection, OnlinePhysionContactPrediction, OnlinePhysionPlacementDetection, OnlinePhysionPlacementPrediction
 
@@ -20,21 +29,44 @@ METRICS = {
     "torch_ridge": TorchRidgeMetric,
     "torch_lasso": TorchLassoMetric,
     "torch_elastic": TorchElasticMetric,
+    "torch_woodbury_ridge": TorchWoodburyMetric,
+    "torch_block_ridge": TorchBlockMetric,
+    "torch_diagonal_ridge": RidgeExperimentsMetric,
+    "chunked_ridge": RidgeChunkedMetric,
+    "ridge_auto": RidgeAutoMetric,
     "pls": PLSMetric,
     "bidirectional": BidirectionalMappingMetric,
     "one_to_one": OneToOneMappingMetric,
     "soft_matching": SoftMatchingMetric,
+    "soft_matching_pairwise": PairwiseSoftMatchingMetric,
+    "soft_matching_fullsum": FullSumSoftMatchingMetric,
     "semi_matching": SemiMatchingMetric,
     "rsa": RSAMetric,
     "temporal_rsa": TemporalRSAMetric,
+    "repetition_rsa": RepetitionRSAMetric,
+    "dynamic_rsa": DynamicRSAMetric,
+    "temporal_repetition_rsa": TemporalRepetitionRSAMetric,
     "versa": VeRSAMetric,
+    "behavioral_regression": BehavioralRegressionMetric,
+    "torch_behavioral_regression": TorchBehavioralRegressionMetric,
     "temporal_ridge": Ridge3DChunkedMetric,
+    "temporal_ridge_paired": Ridge3DPerBinMetric,
+    "temporal_ridge_gpu": Ridge3DKernelMetric,
     "inverse_ridge": InverseRidgeChunkedMetric,
+    "sgd_regressor": SGDMetric,
+    "kernel_ridge": KernelRidgeMetric,
+    "inverse_kernel_ridge": InverseKernelRidgeMetric,
+    "effective_dim": EffectiveDimMetric,
+    "cka": CKAMetric,
 
     # online metrics
     "online_linear_classifier": OnlineLinearClassifier,
     "online_linear_regressor": OnlineLinearRegressor,
     "online_transformer_classifier": OnlineTransformerClassifier,
+    "online_transformer_regressor": OnlineTransformerRegressor,
+    "online_neural_transformer": OnlineNeuralTransformerRegressor,
+    "online_attention_regressor": OnlineAttentionRegressor,
+    "online_closed_form_ridge": OnlineClosedFormRidge,
     "physion_placement_prediction": OnlinePhysionPlacementPrediction,
     "physion_placement_detection": OnlinePhysionPlacementDetection,
     "physion_contact_prediction": OnlinePhysionContactPrediction,
@@ -51,14 +83,22 @@ METRICS = {
 METRIC_GROUPS = {
     "offline_regression": [
         "ridge", "torch_ridge", "torch_lasso", "torch_elastic",
-        "pls", "temporal_ridge", "inverse_ridge",
+        "torch_woodbury_ridge", "torch_block_ridge", "torch_diagonal_ridge",
+        "chunked_ridge", "ridge_auto", "pls", "temporal_ridge",
+        "temporal_ridge_paired", "temporal_ridge_gpu", "inverse_ridge",
+        "sgd_regressor", "kernel_ridge", "inverse_kernel_ridge",
+        "behavioral_regression", "torch_behavioral_regression",
     ],
     "offline_similarity": [
-        "rsa", "temporal_rsa", "versa",
-        "bidirectional", "one_to_one", "soft_matching", "semi_matching",
+        "rsa", "temporal_rsa", "repetition_rsa", "dynamic_rsa",
+        "temporal_repetition_rsa", "versa", "cka", "effective_dim",
+        "bidirectional", "one_to_one", "soft_matching",
+        "soft_matching_pairwise", "soft_matching_fullsum", "semi_matching",
     ],
     "online_regression": [
-        "online_linear_regressor",
+        "online_linear_regressor", "online_transformer_regressor",
+        "online_neural_transformer", "online_attention_regressor",
+        "online_closed_form_ridge",
     ],
     "online_classification": [
         "online_linear_classifier", "online_transformer_classifier",
@@ -89,6 +129,8 @@ _BENCHMARK_METRIC_MAP = [
     ("LeBel2023TR",       ["tr_level"]),
     # Audio average LeBel (must be before generic LeBel)
     ("LeBel2023Audio",    ["offline_regression", "offline_similarity"]),
+    # Online TVSD Markov benchmarks (must be before generic TVSD)
+    ("TVSD_Online",       ["online_regression"]),
     # Offline neural benchmarks
     ("NSD",               ["offline_regression", "offline_similarity"]),
     ("TVSD",              ["offline_regression", "offline_similarity"]),

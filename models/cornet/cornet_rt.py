@@ -116,3 +116,42 @@ class CORnet_RT(nn.Module):
 
         out = self.decoder(outputs['IT'])
         return out
+
+    def forward_with_history(self, inp, times=None):
+        """Return {block: [output_at_t0, output_at_t1, ...]} across the unroll."""
+        t_max = self.times if times is None else times
+        outputs = {'inp': inp}
+        states = {}
+        history = {'V1': [], 'V2': [], 'V4': [], 'IT': []}
+        blocks = ['inp', 'V1', 'V2', 'V4', 'IT']
+
+        for block in blocks[1:]:
+            this_inp = outputs['inp'] if block == 'V1' else None
+            new_output, new_state = getattr(self, block)(
+                this_inp, batch_size=len(outputs['inp']))
+            outputs[block] = new_output
+            states[block] = new_state
+            history[block].append(new_output)
+
+        for t in range(1, t_max):
+            new_outputs = {'inp': inp}
+            for block in blocks[1:]:
+                prev_block = blocks[blocks.index(block) - 1]
+                new_output, new_state = getattr(self, block)(
+                    outputs[prev_block], states[block])
+                new_outputs[block] = new_output
+                states[block] = new_state
+                history[block].append(new_output)
+            outputs = new_outputs
+
+        return history
+
+    def forward_at_pass(self, inp, pass_index):
+        """Return each block's output at `pass_index` (int or {block: int})."""
+        if isinstance(pass_index, int):
+            spec = {b: pass_index for b in ('V1', 'V2', 'V4', 'IT')}
+        else:
+            spec = pass_index
+        t_max = max(spec.values()) + 1
+        history = self.forward_with_history(inp, times=t_max)
+        return {b: history[b][t] for b, t in spec.items()}

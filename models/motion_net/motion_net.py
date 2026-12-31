@@ -148,6 +148,7 @@ class MotionNetLoader:
         weight_path = self._download_weights()
 
         model = MotionNet(weight_path)
+        model = torch.compile(model)
 
         return model
 

@@ -61,6 +61,8 @@ class CLIP:
             if img.width != self.input_size or img.height != self.input_size:
                 img = img.resize((self.input_size, self.input_size))
         elif isinstance(input_data, list):
+            if os.environ.get("BBS_IMAGE_FPS_PER_TR") == "1" and len(input_data) > 1:
+                input_data = [input_data[len(input_data) // 2]]
             img = []
             for i in input_data:
                 img += [i.convert("RGB").resize((self.input_size,

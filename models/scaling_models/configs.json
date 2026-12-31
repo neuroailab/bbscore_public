@@ -27,7 +27,7 @@
         "IT": "layer4.0.bn1"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet18_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet18_imagenet_full.pt"
   },
   "resnet34_imagenet_full": {
     "model_name": "resnet34",
@@ -57,7 +57,7 @@
         "IT": "layer4.0.bn1"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet34_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet34_imagenet_full.pt"
   },
   "resnet50_imagenet_full": {
     "model_name": "resnet50",
@@ -87,7 +87,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet50_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet50_imagenet_full.pt"
   },
   "resnet101_imagenet_full": {
     "model_name": "resnet101",
@@ -117,7 +117,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet101_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet101_imagenet_full.pt"
   },
   "resnet152_imagenet_full": {
     "model_name": "resnet152",
@@ -147,7 +147,7 @@
         "IT": "layer3.34.bn3"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet152_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet152_imagenet_full.pt"
   },
   "resnet18_ecoset_full": {
     "model_name": "resnet18",
@@ -177,7 +177,7 @@
         "IT": "layer4.0.bn1"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet18_ecoset_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet18_ecoset_full.pt"
   },
   "resnet34_ecoset_full": {
     "model_name": "resnet34",
@@ -207,7 +207,7 @@
         "IT": "layer4.0.conv1"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet34_ecoset_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet34_ecoset_full.pt"
   },
   "resnet50_ecoset_full": {
     "model_name": "resnet50",
@@ -237,7 +237,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet50_ecoset_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet50_ecoset_full.pt"
   },
   "resnet101_ecoset_full": {
     "model_name": "resnet101",
@@ -267,7 +267,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet101_ecoset_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet101_ecoset_full.pt"
   },
   "resnet152_ecoset_full": {
     "model_name": "resnet152",
@@ -297,7 +297,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet152_ecoset_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet152_ecoset_full.pt"
   },
   "resnet50_imagenet_1_seed-0": {
     "model_name": "resnet50",
@@ -327,7 +327,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet50_imagenet_1_seed-0/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet50_imagenet_1_seed-0.pt"
   },
   "resnet50_imagenet_10_seed-0": {
     "model_name": "resnet50",
@@ -357,7 +357,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet50_imagenet_10_seed-0/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet50_imagenet_10_seed-0.pt"
   },
   "resnet50_imagenet_100_seed-0": {
     "model_name": "resnet50",
@@ -387,7 +387,7 @@
         "IT": "layer4.0.relu"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/resnet50_imagenet_100_seed-0/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/resnet/resnet50_imagenet_100_seed-0.pt"
   },
   "efficientnet_b0_imagenet_full": {
     "model_name": "efficientnet_b0",
@@ -417,7 +417,7 @@
         "IT": "features.6.0.block.3.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/efficientnet_b0_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/efficientnet/efficientnet_b0_imagenet_full.pt"
   },
   "efficientnet_b1_imagenet_full": {
     "model_name": "efficientnet_b1",
@@ -446,7 +446,7 @@
         "IT": "features.6.0.block.3.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/efficientnet_b1_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/efficientnet/efficientnet_b1_imagenet_full.pt"
   },
   "efficientnet_b2_imagenet_full": {
     "model_name": "efficientnet_b2",
@@ -475,7 +475,7 @@
         "IT": "features.6.0.block.3.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/efficientnet_b2_imagenet_full/ep100.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/efficientnet/efficientnet_b2_imagenet_full.pt"
   },
   "deit_small_imagenet_full_seed-0": {
     "model_name": "deit_small",
@@ -505,7 +505,7 @@
         "IT": "blocks.9.norm2"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/deit_small_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/deit/deit_small_imagenet_full_seed-0.pt"
   },
   "deit_base_imagenet_full_seed-0": {
     "model_name": "deit_base",
@@ -535,7 +535,7 @@
         "IT": "blocks.9.norm2"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/deit_base_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/deit/deit_base_imagenet_full_seed-0.pt"
   },
   "deit_large_imagenet_full_seed-0": {
     "model_name": "deit_large",
@@ -565,7 +565,7 @@
         "IT": "blocks.20.norm2"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/deit_large_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/deit/deit_large_imagenet_full_seed-0.pt"
   },
   "deit_small_imagenet_1_seed-0": {
     "model_name": "deit_small",
@@ -595,7 +595,7 @@
         "IT": "blocks.9.norm2"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/deit_small_imagenet_1_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/deit/deit_small_imagenet_1_seed-0.pt"
   },
   "deit_small_imagenet_10_seed-0": {
     "model_name": "deit_small",
@@ -625,7 +625,7 @@
         "IT": "blocks.9.norm2"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/deit_small_imagenet_10_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/deit/deit_small_imagenet_10_seed-0.pt"
   },
   "deit_small_imagenet_100_seed-0": {
     "model_name": "deit_small",
@@ -655,7 +655,7 @@
         "IT": "blocks.9.norm2"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/deit_small_imagenet_100_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/deit/deit_small_imagenet_100_seed-0.pt"
   },
   "convnext_tiny_imagenet_full_seed-0": {
     "model_name": "convnext_tiny",
@@ -684,7 +684,7 @@
         "IT": "features.5.4.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_tiny_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_tiny_imagenet_full_seed-0.pt"
   },
   "convnext_small_imagenet_full_seed-0": {
     "model_name": "convnext_small",
@@ -714,7 +714,7 @@
         "IT": "features.5.9.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_small_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_small_imagenet_full_seed-0.pt"
   },
   "convnext_base_imagenet_full_seed-0": {
     "model_name": "convnext_base",
@@ -744,7 +744,7 @@
         "IT": "features.5.11.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_base_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_base_imagenet_full_seed-0.pt"
   },
   "convnext_large_imagenet_full_seed-0": {
     "model_name": "convnext_large",
@@ -774,7 +774,7 @@
         "IT": "features.5.11.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_large_imagenet_full_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_large_imagenet_full_seed-0.pt"
   },
   "convnext_small_imagenet_1_seed-0": {
     "model_name": "convnext_small",
@@ -804,7 +804,7 @@
         "IT": "features.5.9.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_small_imagenet_1_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_small_imagenet_1_seed-0.pt"
   },
   "convnext_small_imagenet_10_seed-0": {
     "model_name": "convnext_small",
@@ -834,7 +834,7 @@
         "IT": "features.5.9.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_small_imagenet_10_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_small_imagenet_10_seed-0.pt"
   },
   "convnext_small_imagenet_100_seed-0": {
     "model_name": "convnext_small",
@@ -864,6 +864,6 @@
         "IT": "features.5.9.block.0"
       }
     },
-    "checkpoint_url": "https://epfl-neuroailab-scalinglaws.s3.eu-north-1.amazonaws.com/checkpoints/convnext_small_imagenet_100_seed-0/ep300.pt"
+    "checkpoint_url": "https://storage.googleapis.com/stanford_neuroai_models/convnext/convnext_small_imagenet_100_seed-0.pt"
   }
 }

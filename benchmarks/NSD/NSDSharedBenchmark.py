@@ -32,7 +32,7 @@ class NSDV1Shared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV1,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -48,7 +48,7 @@ class NSDV1dShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV1d,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -64,7 +64,7 @@ class NSDV1vShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV1v,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -80,7 +80,7 @@ class NSDV2Shared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV2,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -96,7 +96,7 @@ class NSDV2dShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV2d,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -112,7 +112,7 @@ class NSDV2vShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV2v,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -128,7 +128,7 @@ class NSDV3Shared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV3,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -144,7 +144,7 @@ class NSDV3dShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV3d,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -160,7 +160,7 @@ class NSDV3vShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV3v,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -176,7 +176,7 @@ class NSDV4Shared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyV4,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -192,7 +192,7 @@ class NSDLateralShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyLateral,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -208,7 +208,7 @@ class NSDVentralShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyVentral,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -224,7 +224,7 @@ class NSDParietalShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyParietal,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -240,7 +240,7 @@ class NSDHighLateralShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyHighLateral,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -256,7 +256,7 @@ class NSDHighVentralShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyHighVentral,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -272,7 +272,7 @@ class NSDHighParietalShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyHighParietal,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -288,7 +288,7 @@ class NSDMidLateralShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyMidLateral,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -304,7 +304,7 @@ class NSDMidVentralShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyMidVentral,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 
@@ -320,7 +320,7 @@ class NSDMidParietalShared(BenchmarkScore):
             layer_name=layer_name,
             assembly_class=NSDAssemblyMidParietal,
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug
         )
 

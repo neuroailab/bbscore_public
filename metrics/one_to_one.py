@@ -7,6 +7,13 @@ from .utils import run_kfold_cv
 
 
 class OneToOneMappingMetric(BaseMetric):
+    # One plain Pearson r averaged over matched units, whatever
+    # score_type names it: divide by the mean unit ceiling in r form.
+    pool_ceiling = True
+
+    def score_kind(self, key):
+        return "r"
+
     def __init__(self, score_type: str = "pearson", ceiling: Optional[float] = None):
         super().__init__(ceiling)
         self.score_type = score_type
@@ -58,7 +65,7 @@ class OneToOneMappingMetric(BaseMetric):
 
         processed_scores = {}
         for key, value in raw_scores.items():
-            ceiled_scores = self.apply_ceiling(value)
+            ceiled_scores = self.apply_ceiling(value, key)
             ceiled_median_scores = (
                 np.median(ceiled_scores, axis=1)
                 if ceiled_scores.ndim > 1

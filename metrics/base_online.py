@@ -19,6 +19,7 @@ import itertools  # For grid search
 
 # Ensure these are in utils
 from .utils import LinearInternalModel, AttentionPoolingInternalModel, TransformerInternalModel, pearson_correlation_scorer
+from .utils import ceiling_for
 from sklearn.metrics import r2_score, accuracy_score, f1_score, mean_squared_error
 from scipy.stats import pearsonr
 from torch.optim.lr_scheduler import LinearLR, ConstantLR, SequentialLR, CosineAnnealingLR
@@ -78,7 +79,9 @@ class FeatureNormalizer(nn.Module):
         features = torch.nan_to_num(features, nan=0.0, posinf=1e6, neginf=-1e6)
 
         if self.normalization_type == "layer_norm":
-            return self.norm(features)
+            # Run in float32 to avoid overflow with large feature dims under AMP
+            orig_dtype = features.dtype
+            return self.norm(features.float()).to(orig_dtype)
 
         elif self.normalization_type == "batch_norm":
             # Reshape for BatchNorm1d if needed
@@ -177,6 +180,7 @@ class OnlineMetric(ABC):
         stabilize_loss: bool = True,
         # "wsd" (Warmup-Stable-Decay) or "cosine" (Warmup-Cosine)
         scheduler_type: str = "wsd",
+        gradient_accumulation_steps: int = 1,
     ):
         self.num_classes = num_classes
         self.input_feature_dim = input_feature_dim
@@ -187,6 +191,7 @@ class OnlineMetric(ABC):
         self.n_epochs = n_epochs
         self.patience = patience
         self.batch_size = batch_size  # Batch size for training the internal model
+        self.gradient_accumulation_steps = gradient_accumulation_steps
         self.device = device
         self.task_type = task_type
         self.wandb_project = wandb_project or os.environ.get("WANDB_PROJECT")
@@ -359,11 +364,20 @@ class OnlineMetric(ABC):
                 internal_model.parameters(), lr, wd)
 
             # ─── SCHEDULER SETUP ────────────────────────
-            total_steps = self.n_epochs * len(current_train_loader)
+            # With gradient accumulation, optimizer steps per epoch = ceil(batches / accum_steps)
+            steps_per_epoch = -(-len(current_train_loader) //
+                                self.gradient_accumulation_steps)  # ceiling division
+            total_steps = self.n_epochs * steps_per_epoch
 
             # WSD Logic Setup
-            # Standard decay length (20% or 1 epoch min)
-            decay_epochs_count = max(5, int(self.n_epochs * 0.05))
+            # Dynamic decay: scale with dataset size
+            # Target ~6000 total decay steps for smooth LR reduction
+            # Large datasets (ImageNet ~9000 steps/epoch) need fewer epochs
+            # Small datasets (<500 steps/epoch) need more epochs
+            target_decay_steps = 6000
+            # ceiling div
+            decay_epochs_count = max(
+                2, min(5, -(-target_decay_steps // steps_per_epoch)))
             decay_triggered = False
 
             # Use a variable for max_epochs because WSD might extend the run
@@ -387,7 +401,7 @@ class OnlineMetric(ABC):
             elif self.scheduler_type == "wsd":
                 # Warmup then Constant (Infinite Stable Phase until patience hit)
                 # 1 epoch warmup standard for WSD in this codebase
-                warmup_steps = len(current_train_loader)
+                warmup_steps = steps_per_epoch
 
                 warmup_sched = LinearLR(
                     optimizer,
@@ -415,8 +429,8 @@ class OnlineMetric(ABC):
                 'cuda') if self.use_mixed_precision else None
             criterion = self._get_criterion()
 
-            current_best_val_epoch_score = - \
-                float('inf') if self.task_type == "classification" else float('inf')
+            # Use -inf for both classification and regression since we maximize (accuracy/correlation)
+            current_best_val_epoch_score = -float('inf')
             current_best_model_state_epoch = None
             epochs_no_improve = 0
 
@@ -438,9 +452,13 @@ class OnlineMetric(ABC):
                 batch_bar = tqdm(
                     current_train_loader, desc=f"Epoch {epoch+1}/{current_max_epochs}", leave=False)
 
+                accum_steps = self.gradient_accumulation_steps
+
                 for batch_idx, (batch_data, batch_labels_raw) in enumerate(batch_bar):
-                    # Handles device placement
-                    optimizer.zero_grad()
+                    # Zero grad at the start of each accumulation window
+                    if batch_idx % accum_steps == 0:
+                        optimizer.zero_grad()
+
                     labels = self._unpack_labels(batch_labels_raw)
 
                     # Use mixed precision if enabled
@@ -459,13 +477,19 @@ class OnlineMetric(ABC):
                             outputs = torch.clamp(outputs, -10.0, +10.0)
                             loss = criterion(outputs, labels)
                             loss = self._stabilize_loss(loss)
+                            # Scale loss for gradient accumulation
+                            loss = loss / accum_steps
 
                         scaler.scale(loss).backward()
-                        scaler.unscale_(optimizer)
-                        torch.nn.utils.clip_grad_norm_(
-                            internal_model.parameters(), max_norm=self.gradient_clip_norm)
-                        scaler.step(optimizer)
-                        scaler.update()
+
+                        # Step only at accumulation boundaries
+                        if (batch_idx + 1) % accum_steps == 0 or (batch_idx + 1) == len(current_train_loader):
+                            scaler.unscale_(optimizer)
+                            torch.nn.utils.clip_grad_norm_(
+                                internal_model.parameters(), max_norm=self.gradient_clip_norm)
+                            scaler.step(optimizer)
+                            scaler.update()
+                            scheduler.step()
                     else:
                         if isinstance(batch_data, dict):
                             features = extractor.extract_features_for_batch(
@@ -474,6 +498,10 @@ class OnlineMetric(ABC):
                             features = extractor.extract_features_for_batch(
                                 batch_data.to(self.device))
 
+                        # Ensure float32 when AMP is disabled
+                        if features.dtype != torch.float32:
+                            features = features.float()
+
                         # Apply feature normalization
                         features = self._normalize_features(features)
 
@@ -481,14 +509,20 @@ class OnlineMetric(ABC):
                         outputs = torch.clamp(outputs, -10.0, +10.0)
                         loss = criterion(outputs, labels)
                         loss = self._stabilize_loss(loss)
+                        # Scale loss for gradient accumulation
+                        loss = loss / accum_steps
 
                         loss.backward()
-                        torch.nn.utils.clip_grad_norm_(
-                            internal_model.parameters(), max_norm=self.gradient_clip_norm)
-                        optimizer.step()
 
-                    scheduler.step()
-                    total_train_loss += loss.item()
+                        # Step only at accumulation boundaries
+                        if (batch_idx + 1) % accum_steps == 0 or (batch_idx + 1) == len(current_train_loader):
+                            torch.nn.utils.clip_grad_norm_(
+                                internal_model.parameters(), max_norm=self.gradient_clip_norm)
+                            optimizer.step()
+                            scheduler.step()
+
+                    # Track unscaled loss for logging
+                    total_train_loss += loss.item() * accum_steps
 
                     if self.task_type == "classification":
                         if self.internal_output_dim == 1:
@@ -624,6 +658,10 @@ class OnlineMetric(ABC):
                                 features = extractor.extract_features_for_batch(
                                     val_batch_data.to(self.device))
 
+                            # Ensure float32 when AMP is disabled
+                            if features.dtype != torch.float32:
+                                features = features.float()
+
                             # Apply feature normalization
                             features = self._normalize_features(features)
                             logits = internal_model(features)
@@ -672,7 +710,7 @@ class OnlineMetric(ABC):
                         improved = True
 
                 if improved:
-                    current_best_val_epoch_score = val_score
+                    current_best_val_epoch_score = val_score_for_comparison
                     if isinstance(internal_model, nn.DataParallel):
                         state = internal_model.module.state_dict()
                     else:
@@ -700,6 +738,23 @@ class OnlineMetric(ABC):
 
                     wandb.log(log_dict, step=getattr(self, "global_step", 0))
                 # ────────────────────────────────────────────────────
+
+                # ─── DIVERGENCE DETECTION ────────────────────────────
+                # If val score drops to near-chance after having been much higher,
+                # skip remaining epochs immediately (no decay phase needed).
+                if epoch >= 2 and current_best_val_epoch_score > 0:
+                    if self.task_type == "classification":
+                        chance_level = 1.0 / self.num_classes if self.num_classes > 0 else 0.01
+                        diverged = (val_score_for_comparison < chance_level * 2 and
+                                    current_best_val_epoch_score > chance_level * 10)
+                    else:
+                        diverged = (val_score_for_comparison < 0.01 and
+                                    current_best_val_epoch_score > 0.1)
+                    if diverged:
+                        print(
+                            f"\n[DIVERGENCE] Val score collapsed to {val_score_for_comparison:.4f} "
+                            f"(best was {current_best_val_epoch_score:.4f}). Stopping config early.")
+                        break
 
                 # ─── EARLY STOPPING / DECAY TRIGGER LOGIC ─────────────
                 if self.scheduler_type == "wsd":
@@ -753,16 +808,11 @@ class OnlineMetric(ABC):
             epoch_bar.close()
 
             # Update best overall model from grid search
-            if self.task_type == "classification":
-                if current_best_val_epoch_score > self.best_val_score:
-                    self.best_val_score = current_best_val_epoch_score
-                    self.best_internal_model_state = current_best_model_state_epoch
-                    self.best_hyperparams = {"lr": lr, "wd": wd}
-            else:  # Regression
-                if current_best_val_epoch_score < self.best_val_score:
-                    self.best_val_score = current_best_val_epoch_score
-                    self.best_internal_model_state = current_best_model_state_epoch
-                    self.best_hyperparams = {"lr": lr, "wd": wd}
+            # Both classification (accuracy) and regression (correlation) use higher-is-better
+            if current_best_val_epoch_score > self.best_val_score:
+                self.best_val_score = current_best_val_epoch_score
+                self.best_internal_model_state = current_best_model_state_epoch
+                self.best_hyperparams = {"lr": lr, "wd": wd}
 
         grid_search_bar.close()
 
@@ -807,6 +857,10 @@ class OnlineMetric(ABC):
                         else:
                             features = extractor.extract_features_for_batch(
                                 test_batch_data.to(self.device))
+
+                        # Ensure float32 when AMP is disabled
+                        if features.dtype != torch.float32:
+                            features = features.float()
 
                         # Apply feature normalization
                         features = self._normalize_features(features)
@@ -991,7 +1045,7 @@ class OnlineMetric(ABC):
             if y_true_np.ndim > 1 and y_true_np.shape[1] > 1:
                 pearson_coeffs = [pearsonr(y_true_np[:, i], y_pred_np[:, i])[
                     0] for i in range(y_true_np.shape[1])]
-                pearson_coeffs = [_spearman_brown(r) if not np.isnan(
+                pearson_coeffs = [self._spearman_brown_correction(r) if not np.isnan(
                     r) else 0.0 for r in pearson_coeffs]
                 scores[f'{prefix}pearson_corr_mean'] = np.mean(pearson_coeffs)
                 scores[f'{prefix}pearson_corr_median'] = np.median(
@@ -1009,49 +1063,55 @@ class OnlineMetric(ABC):
 
         return scores
 
+    @staticmethod
+    def _ceiling_kind(key: str) -> Optional[str]:
+        """Kind of the score under key (see utils.ceiling_for).
+
+        Pearson scores here are Spearman-Brown corrected, so they are
+        "sb_r". Accuracy, F1, MSE and the rest have no reliability
+        ceiling and get no ceiled value.
+        """
+        if (key.startswith("raw_") or "hyperparams" in key
+                or "preds" in key or "gt" in key or "stimulus" in key):
+            return None
+        if "pearson_corr" in key:
+            return "sb_r"
+        if "r2" in key:
+            return "r2"
+        return None
+
     def apply_ceiling(self, scores_dict: Dict[str, Any]) -> Dict[str, Any]:
+        """Add ceiled_<key> for Pearson and R^2 scores; keep all keys.
+
+        The ceiling is the reliability of each target unit and is put
+        on each score's scale with utils.ceiling_for. Pooled scores
+        (means, medians, single values) divide by the mean converted
+        ceiling; a per-unit array the size of the ceiling divides unit
+        by unit.
+        """
         if self.ceiling is None:
             return scores_dict
 
-        ceiled_scores = {}
+        out = dict(scores_dict)
         for key, value in scores_dict.items():
-            # Apply ceiling only to scalar metrics that are not hyperparams or raw data lists
-            if isinstance(value, (float, np.floating, np.integer)) and \
-               key not in ['best_val_score_during_grid_search'] and \
-               not key.startswith('raw_') and \
-               'hyperparams' not in key and \
-               'preds' not in key and 'gt' not in key and 'stimulus' not in key and \
-               'behavioral_gt' not in key:
-
-                # If ceiling is an array, we need a strategy. For now, let's assume
-                # if it's a single score metric, we use the mean of the ceiling.
-                # This part might need refinement based on how ceiling is structured for online metrics.
-                current_ceiling = np.mean(self.ceiling) if isinstance(
-                    self.ceiling, np.ndarray) else self.ceiling
-                if current_ceiling != 0:
-                    ceiled_scores[f"ceiled_{key}"] = value / current_ceiling
-                else:
-                    # Avoid division by zero
-                    ceiled_scores[f"ceiled_{key}"] = value
-            elif isinstance(value, np.ndarray) and value.ndim == 1 and \
-                    key not in ['preds', 'gt', 'stimulus', 'behavioral_gt'] and \
-                    'pearson_corr_all' in key:  # Special case for per-target Pearson
-                if self.ceiling.shape == value.shape:
-                    ceiled_value = np.zeros_like(value)
-                    valid_ceiling_mask = self.ceiling != 0
-                    ceiled_value[valid_ceiling_mask] = value[valid_ceiling_mask] / \
-                        self.ceiling[valid_ceiling_mask]
-                    # keep original where ceiling is 0
-                    ceiled_value[~valid_ceiling_mask] = value[~valid_ceiling_mask]
-                    ceiled_scores[f"ceiled_{key}"] = ceiled_value
-                else:
-                    print(
-                        f"Warning: Ceiling shape {self.ceiling.shape} does not match value shape {value.shape} for key {key}. Skipping ceiled score.")
-                    # Keep original if shapes don't match
-                    ceiled_scores[key] = value
+            kind = self._ceiling_kind(key)
+            if kind is None:
+                continue
+            ceiling = ceiling_for(self.ceiling, kind)
+            arr = np.asarray(value, dtype=np.float64) if isinstance(
+                value, (float, np.floating, np.integer, np.ndarray)) \
+                else None
+            if arr is None:
+                continue
+            if arr.ndim == 0 or arr.size == 1:
+                out[f"ceiled_{key}"] = (float(arr.ravel()[0])
+                                        / float(np.mean(ceiling)))
+            elif arr.shape == ceiling.shape:
+                out[f"ceiled_{key}"] = arr / ceiling
             else:
-                ceiled_scores[key] = value
-        return ceiled_scores
+                print(f"Warning: ceiling shape {ceiling.shape} does not "
+                      f"match {key} shape {arr.shape}; no ceiled score.")
+        return out
 
     @abstractmethod
     def compute_raw(
@@ -1184,18 +1244,10 @@ class OnlineMetric(ABC):
         """
         if not results:
             return {}
-        if task_type == "classification":
-            # Maximize best_val_score_during_grid_search
-            best = max(
-                results.items(),
-                key=lambda kv: kv[1].get(
-                    'best_val_score_during_grid_search', -float('inf'))
-            )
-        else:
-            # Minimize best_val_score_during_grid_search for regression
-            best = min(
-                results.items(),
-                key=lambda kv: kv[1].get(
-                    'best_val_score_during_grid_search', float('inf'))
-            )
+        # Both classification (accuracy) and regression (correlation) maximize the score
+        best = max(
+            results.items(),
+            key=lambda kv: kv[1].get(
+                'best_val_score_during_grid_search', -float('inf'))
+        )
         return best[1]

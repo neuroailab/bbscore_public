@@ -334,6 +334,7 @@ class BaseDataset(ABC):
         **kwargs,
     ) -> str:
         """Fallback: download from S3 using boto3 (sequential)."""
+        # Parse bucket/key
         path_parts = s3_path.split('//')[1].split('/', 1)
         bucket_name = path_parts[0]
         s3_key = path_parts[1] if len(path_parts) > 1 else ''
@@ -357,6 +358,7 @@ class BaseDataset(ABC):
                 aws_access_key_id=aws_access_key_id,
                 aws_secret_access_key=aws_secret_access_key,
                 region_name=region_name,
+                **kwargs,
             )
         else:
             raise Exception(
@@ -458,8 +460,10 @@ class BaseDataset(ABC):
                 "Invalid GCS URL. Expected format: gs://bucket_name/path/to/file")
         bucket_name, blob_name = parts
 
-        # Initialize the GCS client (assumes credentials are set up via GOOGLE_APPLICATION_CREDENTIALS)
-        client = storage.Client()
+        # Initialize the GCS client with anonymous credentials for public buckets
+        from google.auth.credentials import AnonymousCredentials
+        client = storage.Client(
+            credentials=AnonymousCredentials(), project="none")
         bucket = client.bucket(bucket_name)
         blob = bucket.blob(blob_name)
         blob.download_to_filename(filepath)

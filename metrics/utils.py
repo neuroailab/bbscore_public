@@ -1,4 +1,3 @@
-from jepa.src.models.attentive_pooler import AttentiveClassifier
 import gc
 import torch
 import torch.nn as nn
@@ -35,6 +34,37 @@ def pearson_correlation_scorer(y_true, y_pred, eps=1e-8):
     return (2 * r) / (1 + r) if r != 1 else 1.0
 
 
+# Score kinds for ceiling normalisation (see ceiling_for).
+SCORE_KINDS = ("r2", "r", "sb_r")
+
+
+def ceiling_for(rho, kind):
+    """Put a reliability ceiling on the scale of one kind of score.
+
+    Every dataset passes rho, the reliability of the scored target:
+    the share of its variance that is signal. rho bounds R^2. The
+    bound on a plain Pearson r is c = sqrt(rho), and the bound on
+    the Spearman-Brown form 2r/(1+r) that pearson_correlation_scorer
+    returns is 2c/(1+c). A model that predicts the true signal
+    scores at the bound, so its ceiled score is about 1 for every
+    kind.
+
+    Args:
+        rho: reliability per target unit (array or scalar).
+        kind: "r2", "r" or "sb_r".
+    """
+    rho = np.maximum(np.asarray(rho, dtype=np.float64), 1e-6)
+    if kind == "r2":
+        return rho
+    c = np.sqrt(rho)
+    if kind == "r":
+        return c
+    if kind == "sb_r":
+        return 2 * c / (1 + c)
+    raise ValueError(f"unknown score kind {kind!r}; use one of "
+                     f"{SCORE_KINDS}")
+
+
 def run_kfold_cv(
     model_factory: Callable,
     X: np.ndarray,
@@ -59,8 +89,6 @@ def run_kfold_cv(
         split_iterator = kf.split(X)  # Standard split
 
     scores = {name: [] for name in scoring_funcs}
-    # scores['preds'] = []
-    # scores['gt'] = []
 
     # Wrap the fold loop with tqdm progress bar
     for train_idx, val_idx in tqdm(split_iterator, total=n_splits, desc="Folds"):
@@ -77,9 +105,6 @@ def run_kfold_cv(
         else:
             fold_preds = X_val  # in cases where no model is used.
 
-        # scores['preds'].append(fold_preds)
-        # scores['gt'].append(y_val)
-
         for name, scoring_func in scoring_funcs.items():
             if model is not None:
                 fold_score = scoring_func(y_val, fold_preds)
@@ -95,11 +120,11 @@ def run_kfold_cv(
 
 
 def run_kfold_cv_chunked(
-    model_factory: List[Callable],
+    model_factory: Callable,
     X: np.ndarray,
     y: np.ndarray,
     scoring_funcs: Dict[str, Callable],
-    chunk_size: int = 4000,  # Number of output features processed at a time
+    chunk_size: int = 4000,
     n_splits: int = 10,
     random_state: int = 42,
     stratify_on: Optional[np.ndarray] = None,
@@ -112,47 +137,36 @@ def run_kfold_cv_chunked(
         print(f"Using Stratified K-Fold (Chunked) with {n_splits} splits.")
         kf = StratifiedKFold(n_splits=n_splits, shuffle=True,
                              random_state=random_state)
-        split_iterator = kf.split(X, stratify_on)  # Pass stratification target
+        split_iterator = kf.split(X, stratify_on)
     else:
         print(f"Using Standard K-Fold (Chunked) with {n_splits} splits.")
         kf = KFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-        split_iterator = kf.split(X)  # Standard split
+        split_iterator = kf.split(X)
 
     scores = {name: [] for name in scoring_funcs}
-    # scores['preds'] = []
-    # scores['gt'] = []
-
-    # Compute number of output chunks
     num_chunks = math.ceil(y.shape[1] / chunk_size)
 
-    # Wrap the fold loop with tqdm progress bar
     for train_idx, val_idx in tqdm(split_iterator, total=n_splits, desc="Folds"):
         X_train, X_val = X[train_idx], X[val_idx]
         y_train, y_val = y[train_idx], y[val_idx]
 
-        # Initialize prediction storage
         y_pred_chunks = np.zeros_like(y_val)
 
-        # Process the output in chunks
         for i in tqdm(range(num_chunks), total=num_chunks, desc="Chunks", leave=False):
             start_col = i * chunk_size
-            # Ensure not exceeding bounds
             end_col = min((i + 1) * chunk_size, y.shape[1])
             y_train_chunk = y_train[:, start_col:end_col]
-            # y_val_chunk = y_val[:, start_col:end_col] # Not needed for prediction step
 
             model = model_factory()
             if model is not None:
                 model.fit(X_train, y_train_chunk)
-                y_pred_chunks[:, start_col:end_col] = model.predict(X_val)
+                preds = model.predict(X_val)
+                if hasattr(preds, 'cpu'):
+                    preds = preds.cpu().numpy()
+                y_pred_chunks[:, start_col:end_col] = preds
             else:
-                # No model case
                 y_pred_chunks[:, start_col:end_col] = X_val
 
-        # scores['preds'].append(y_pred_chunks)
-        # scores['gt'].append(y_val)
-
-        # Compute scores for each metric
         for name, scoring_func in scoring_funcs.items():
             if model is not None:
                 fold_score = scoring_func(y_val, y_pred_chunks)
@@ -175,7 +189,7 @@ def run_eval(
     X_val: np.ndarray,
     y_val: np.ndarray,
     scoring_funcs: Dict[str, Callable],
-    save_weights: bool = True,
+    save_weights: bool = False,
 ) -> Dict[str, np.ndarray]:
     scores = {name: [] for name in scoring_funcs}
 
@@ -1831,6 +1845,44 @@ class TorchBlockRidgeCV:
 # --- Additions for Online Metrics ---
 
 
+class CalibratedLinearProbe(nn.Module):
+    """
+    Linear probe with optional learnable per-neuron scale and bias for calibration.
+
+    This module adds learnable scale and bias parameters per output neuron,
+    which helps with calibration of predictions to match target distributions.
+
+    Args:
+        input_dim: Input feature dimension
+        output_dim: Number of output neurons (targets)
+        use_calibration: Whether to use learnable scale/bias (default: True)
+    """
+
+    def __init__(self, input_dim: int, output_dim: int, use_calibration: bool = True):
+        super().__init__()
+        self.linear = nn.Linear(input_dim, output_dim)
+        self.use_calibration = use_calibration
+        if use_calibration:
+            # Per-neuron scale (initialized to 1) and bias (initialized to 0)
+            self.scale = nn.Parameter(torch.ones(output_dim))
+            self.bias = nn.Parameter(torch.zeros(output_dim))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Handle different input shapes
+        if x.ndim == 3:  # (batch, seq_len, features)
+            N, T, D = x.shape
+            x = x.reshape(N, -1)
+        elif x.ndim > 3:  # e.g. (batch, channels, height, width)
+            x = x.reshape(x.shape[0], -1)
+
+        out = self.linear(x)
+
+        if self.use_calibration:
+            out = out * self.scale + self.bias
+
+        return out
+
+
 class LinearInternalModel(nn.Module):
     def __init__(self, input_dim: int, output_dim: int):
         super().__init__()
@@ -1899,6 +1951,45 @@ class PositionalEncoding(nn.Module):
         # We need to select up to seq_length from pe
         x = x + self.pe[:, :x.size(1), :]
         return x
+
+
+# Assuming jepa.src.models.attentive_pooler.AttentiveClassifier is available
+# If not, its definition needs to be included here or properly imported.
+# For this example, I'll include a simplified version if it's not found.
+try:
+    from jepa.src.models.attentive_pooler import AttentiveClassifier
+except ImportError:
+    print("Warning: jepa.src.models.attentive_pooler.AttentiveClassifier not found. Using a placeholder.")
+    # Placeholder/Simplified AttentiveClassifier for demonstration
+
+    class AttentiveClassifier(nn.Module):
+        def __init__(self, embed_dim, num_classes, num_heads=4, depth=1, mlp_ratio=4.0, norm_layer=nn.LayerNorm):
+            super().__init__()
+            self.num_classes = num_classes
+            self.num_heads = num_heads
+
+            self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
+            self.transformer_layers = nn.ModuleList([
+                nn.TransformerEncoderLayer(d_model=embed_dim, nhead=num_heads, dim_feedforward=int(
+                    embed_dim*mlp_ratio), batch_first=True, norm_first=True)
+                for _ in range(depth)
+            ])
+            self.norm = norm_layer(embed_dim)
+            self.head = nn.Linear(embed_dim, num_classes)
+
+        def forward(self, x):  # x is (N, T, E)
+            N = x.shape[0]
+            cls_tokens = self.cls_token.expand(N, -1, -1)  # (N, 1, E)
+            x = torch.cat((cls_tokens, x), dim=1)  # (N, 1+T, E)
+
+            for layer in self.transformer_layers:
+                # TransformerEncoderLayer expects (N, S, E) if batch_first=True
+                x = layer(x)
+
+            x = self.norm(x)
+            cls_token_out = x[:, 0]  # (N, E)
+            logits = self.head(cls_token_out)  # (N, num_classes)
+            return logits
 
 
 class TransformerInternalModel(nn.Module):

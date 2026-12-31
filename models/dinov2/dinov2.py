@@ -80,6 +80,8 @@ class DINOv2:
         # 1) Normalize inputs → one batched uint8 tensor on CPU
         if not isinstance(frames, list):
             frames = [frames]
+        if os.environ.get("BBS_IMAGE_FPS_PER_TR") == "1" and len(frames) > 1:
+            frames = [frames[len(frames) // 2]]
         np_frames = [self._to_numpy_rgb_uint8(
             f) for f in frames]  # list of HWC uint8
         x = torch.from_numpy(np.stack(np_frames, axis=0))  # (B, H, W, C) uint8
@@ -131,16 +133,28 @@ class DINOv2:
         )
 
     def postprocess_fn(self, features_np):
-        """Postprocesses DINOv2 model output by flattening features.
+        """Postprocesses DINOv2 model output by removing CLS token features.
 
         Args:
-            features_np (np.ndarray): Output features from DINOv2 model
-                as a numpy array.
+            features_np: Features from DINOv2 model, already flattened by extractor.
+                Shape is typically (B, T, 263168) where 263168 = 257 * 1024
+                or (B, 263168) for single images.
 
         Returns:
-            np.ndarray: Flattened feature tensor of shape (N, -1).
+            Features with CLS token removed: (B, T, 262144) or (B, 262144)
+            where 262144 = 256 * 1024 (patch tokens only).
         """
-        batch_size, T = features_np.shape[0], features_np.shape[1]
-        flattened_features = features_np.reshape(batch_size, T, -1)
+        cls_token_dim = 1024
 
-        return flattened_features
+        if features_np.ndim == 2:
+            features_np = features_np[:, cls_token_dim:]
+        elif features_np.ndim == 3:
+            features_np = features_np[:, :, cls_token_dim:]
+        else:
+            # (B, ..., 257, 1024) or (B, ..., 263168): flatten trailing,
+            # remove CLS
+            shape = features_np.shape
+            features_np = features_np.reshape(shape[0], -1)
+            features_np = features_np[:, cls_token_dim:]
+
+        return features_np

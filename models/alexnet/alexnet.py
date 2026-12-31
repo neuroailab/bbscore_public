@@ -15,10 +15,10 @@ from .alexnet_barcode import AlexNetBarcode
 
 
 class AlexNet:
-    """Loads pre-trained ConvNeXt models."""
+    """Loads pre-trained AlexNet models."""
 
     def __init__(self):
-        """Initializes the ConvNeXt loader."""
+        """Initializes the AlexNet loader."""
         self.model_mappings = {
             "AlexNet-Untrained": ('pytorch/vision:v0.10.0', 'alexnet', False),
             "AlexNet-ImageNet": ('pytorch/vision:v0.10.0', 'alexnet', True),
@@ -38,13 +38,13 @@ class AlexNet:
 
     def preprocess_fn(self, input_data, fps=None):
         """
-        Preprocesses input data for ConvNeXt.
+        Preprocesses input data for AlexNet.
 
         Args:
             input_data: PIL Image, file path (str), or numpy array.
 
         Returns:
-            dict: Preprocessed input for the model.
+            torch.Tensor: Preprocessed input for the model.
 
         Raises:
             ValueError: If processor is not initialized or input is invalid
@@ -72,13 +72,13 @@ class AlexNet:
 
     def get_model(self, identifier):
         """
-        Loads a ConvNeXt model based on the identifier.
+        Loads an AlexNet model based on the identifier.
 
         Args:
-            identifier (str):  Identifier for the ConvNeXt variant.
+            identifier (str): Identifier for the AlexNet variant.
 
         Returns:
-            model: The loaded ConvNeXt model.
+            model: The loaded AlexNet model.
 
         Raises:
             ValueError: If the identifier is unknown.
@@ -117,7 +117,8 @@ class AlexNet:
                         raise ValueError(
                             f"Unsupported model URL: {model_params[0]}")
                 model = AlexNetBarcode()
-                checkpoint = torch.load(model_path, map_location='cpu')
+                checkpoint = torch.load(
+                    model_path, map_location='cpu', weights_only=False)
                 model.load_state_dict(checkpoint['model_state_dict'])
                 return model
 
@@ -127,10 +128,10 @@ class AlexNet:
         )
 
     def postprocess_fn(self, features_np):
-        """Postprocesses ResNet model output by flattening features.
+        """Postprocesses AlexNet model output by flattening features.
 
         Args:
-            features_np (np.ndarray): Output features from ResNet model
+            features_np (np.ndarray): Output features from AlexNet model
                 as a numpy array. Expected shape:
                 (batch_size, seq_len, feature_dim) or (seq_len, feature_dim)
 

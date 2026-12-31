@@ -1,28 +1,41 @@
+import importlib
+
 BENCHMARK_REGISTRY = {}
 
 # Import Benchmark to trigger registrations
-# Imports are wrapped in try/except so that a missing optional dependency
-# (e.g. decord on Apple Silicon) only disables the affected benchmarks
-# rather than crashing the entire registry.
+# Optional imports are wrapped in try/except so that a missing optional
+# dependency (e.g. decord on Apple Silicon) only disables the affected
+# benchmarks rather than crashing the entire registry.
 from benchmarks.NSD import NSDSharedBenchmark
-
-try:
-    from benchmarks.BMD import BMDBenchmark
-except ImportError as _e:
-    print(f"[Warning] Failed to import benchmark module: BMD\n{_e}")
-
 from benchmarks.TVSD import TVSDBenchmark
 
-try:
-    from benchmarks.Physion import PhysionContact
-except ImportError as _e:
-    print(f"[Warning] Failed to import benchmark module: Physion.Contact\n{_e}")
+_OPTIONAL_BENCHMARK_MODULES = [
+    "benchmarks.BMD.BMDBenchmark",
+    "benchmarks.FreemanZiemba2013.FreemanZiemba2013Benchmark",
+    "benchmarks.MajajHong2015.MajajHong2015Benchmark",
+    "benchmarks.TVSD.TVSDMonkeyTemporal",
+    "benchmarks.TVSD.TVSDMarkov",
+    "benchmarks.TVSD.TVSDOnlineMarkov",
+    "benchmarks.Physion.PhysionContact",
+    "benchmarks.Physion.PhysionPlacement",
+    "benchmarks.ImageNet2012.ImageNet2012",
+    "benchmarks.SSV2.SSV2Benchmark",
+    "benchmarks.V1SineGratings.V1SineGratingsBenchmark",
+    "benchmarks.LeBel2023.LeBel2023Benchmark",
+    "benchmarks.Vinken2025.Vinken2025Benchmark",
+    "benchmarks.Alljoined1.Alljoined1Benchmark",
+    "benchmarks.NSDSynthetic.NSDSyntheticBenchmark",
+    "benchmarks.NOD.NODBenchmark",
+    "benchmarks.THINGSfMRI.THINGSfMRIBenchmark",
+    "benchmarks.LAIONfMRI.LAIONfMRIBenchmark",
+    "benchmarks.TripleN.TripleNBenchmark",
+    "benchmarks.Battery.BatteryBenchmark",
+]
 
-try:
-    from benchmarks.Physion import PhysionPlacement
-except ImportError as _e:
-    print(f"[Warning] Failed to import benchmark module: Physion.Placement\n{_e}")
+for _module in _OPTIONAL_BENCHMARK_MODULES:
+    try:
+        importlib.import_module(_module)
+    except ImportError as _e:
+        print(f"[Warning] Failed to import benchmark module: {_module}\n{_e}")
 
-from benchmarks.SSV2 import SSV2Benchmark
-from benchmarks.V1SineGratings import V1SineGratingsBenchmark
-from benchmarks.LeBel2023 import LeBel2023Benchmark
+# If you have other benchmark folders, add them to the list above.

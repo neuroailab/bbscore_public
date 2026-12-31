@@ -28,3 +28,9 @@ NSDStimulusSet/
 
 # Local files
 generate_presentation.py
+
+# Local assistant / scratch files
+CLAUDE.md
+.claude/
+.claude*
+scripts/
