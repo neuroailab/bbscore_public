@@ -42,6 +42,24 @@ def estimate_gram_bytes(N):
     return N * N * np.dtype(np.float64).itemsize
 
 
+def labels_as_array(labels):
+    """Extractor labels as a numpy array, so metrics can index them.
+
+    The extractor returns labels as a list. Lists of numbers, strings or
+    arrays become an array; (name, value) pairs, other objects and
+    ragged arrays stay a list.
+    """
+    if isinstance(labels, np.ndarray):
+        return labels
+    if not labels or not isinstance(
+            labels[0], (int, float, str, np.generic, np.ndarray)):
+        return labels
+    try:
+        return np.asarray(labels)
+    except ValueError:
+        return labels
+
+
 def get_mem_info():
     vm = psutil.virtual_memory()
     proc = psutil.Process(os.getpid())
@@ -207,8 +225,8 @@ class BenchmarkScore:
             else:
                 target_test = None
         else:
-            target_train = labels_train
-            target_test = labels_test
+            target_train = labels_as_array(labels_train)
+            target_test = labels_as_array(labels_test)
             ceiling = None
             stratify_labels_train = None
 

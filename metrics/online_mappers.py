@@ -250,7 +250,7 @@ class OnlineNeuralTransformerRegressor(OnlineMetric):
                     batch_data.to(self.device))
 
             # Flatten time dimension if present: (B, T, D) -> (B*T, D) for statistics
-            X = feats.reshape(-1, feats.shape[-1])
+            X = feats.reshape(-1, feats.shape[-1]).float()
 
             # Per-batch stats
             m = X.shape[0]
@@ -273,7 +273,10 @@ class OnlineNeuralTransformerRegressor(OnlineMetric):
 
         # Finalize Variance and Std
         var = M2 / max(n - 1, 1)
-        std = var.sqrt().clamp_min(1e-12)
+        std = var.sqrt()
+        # Units with no spread on the training set are only centred
+        # (as sklearn's StandardScaler does), so held-out values stay finite.
+        std[std < 10 * torch.finfo(std.dtype).eps] = 1.0
 
         self._mean = mean.to(self.device)
         self._std = std.to(self.device)
@@ -432,7 +435,8 @@ class OnlineLinearRegressor(OnlineMetric):
             feats = (extractor.extract_features_for_batch(batch_data)
                      if isinstance(batch_data, dict)
                      else extractor.extract_features_for_batch(batch_data.to(self.device)))
-            X = feats.reshape(-1, feats.shape[-1])  # (M, D), where M=B*T
+            # (M, D), where M=B*T
+            X = feats.reshape(-1, feats.shape[-1]).float()
 
             # Per-batch stats
             m = X.shape[0]
@@ -454,7 +458,10 @@ class OnlineLinearRegressor(OnlineMetric):
             n = new_n
 
         var = M2 / max(n - 1, 1)
-        std = var.sqrt().clamp_min(1e-12)
+        std = var.sqrt()
+        # Units with no spread on the training set are only centred
+        # (as sklearn's StandardScaler does), so held-out values stay finite.
+        std[std < 10 * torch.finfo(std.dtype).eps] = 1.0
         self._mean, self._std = mean, std
 
     def _normalize_features(self, features: torch.Tensor) -> torch.Tensor:
@@ -1155,7 +1162,7 @@ class OnlineClosedFormRidge(OnlineMetric):
             feats = (extractor.extract_features_for_batch(batch_data)
                      if isinstance(batch_data, dict)
                      else extractor.extract_features_for_batch(batch_data.to(self.device)))
-            X = feats.reshape(-1, feats.shape[-1])
+            X = feats.reshape(-1, feats.shape[-1]).float()
 
             m = X.shape[0]
             batch_mean = X.mean(dim=0)
@@ -1174,7 +1181,10 @@ class OnlineClosedFormRidge(OnlineMetric):
             n = new_n
 
         var = M2 / max(n - 1, 1)
-        std = var.sqrt().clamp_min(1e-12)
+        std = var.sqrt()
+        # Units with no spread on the training set are only centred
+        # (as sklearn's StandardScaler does), so held-out values stay finite.
+        std[std < 10 * torch.finfo(std.dtype).eps] = 1.0
         self._mean, self._std = mean, std
 
     def _normalize_features(self, features: torch.Tensor) -> torch.Tensor:

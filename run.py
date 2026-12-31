@@ -216,8 +216,10 @@ if __name__ == "__main__":
         "--metric",
         type=str,
         nargs="+",
-        default=["ridge"],
-        help=f"One or more metric identifiers. Available metrics: {', '.join(METRICS.keys())}",
+        default=None,
+        help=(f"One or more metric identifiers (default: the benchmark's own "
+              f"metric if it names one, otherwise ridge). Available metrics: "
+              f"{', '.join(METRICS.keys())}"),
     )
     parser.add_argument(
         "--batch-size",
@@ -282,12 +284,20 @@ if __name__ == "__main__":
         import json
         metric_params = json.loads(args.metric_params)
 
+    metric_names = args.metric
+    if metric_names is None:
+        # Behavioral benchmarks name the one metric they are scored with.
+        benchmark_class = (BENCHMARK_REGISTRY[args.benchmark]
+                           if args.benchmark in BENCHMARK_REGISTRY else None)
+        metric_names = [getattr(benchmark_class, 'METRIC', '') or 'ridge']
+        print(f"Metric: {metric_names[0]}")
+
     # --- Execute the Pipeline ---
     test_pipeline(
         model_identifier=args.model,
         layer_name=layers,
         benchmark_identifier=args.benchmark,
-        metric_names=args.metric,
+        metric_names=metric_names,
         batch_size=args.batch_size,
         debug=args.debug,
         use_ridge_smart_memory=args.use_ridge_smart_memory,
