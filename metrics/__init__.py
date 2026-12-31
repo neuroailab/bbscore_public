@@ -22,6 +22,12 @@ from .online_mappers import OnlineTransformerClassifier, OnlineTransformerRegres
 from .online_mappers import OnlineAttentionRegressor, OnlineClosedFormRidge
 from .orientation_selectivity import OrientationSelectivity
 from .physion import OnlinePhysionContactDetection, OnlinePhysionContactPrediction, OnlinePhysionPlacementDetection, OnlinePhysionPlacementPrediction
+from .dual_ridge import DualRidgeClassifier, DualRidgeCVClassifier, DualRidgePairAccuracy, DualRidgeRatingCorrelation
+from .dual_ridge import NumerosityComparison, OddOneOut
+from .dual_ridge_large import DualRidgeLargeReadout
+from .imagenet_transfer import ImageNetReadoutTransfer
+from .physion_dual_ridge import PhysionContactDetectionDualRidge, PhysionContactPredictionDualRidge
+from .physion_dual_ridge import PhysionPlacementDetectionDualRidge, PhysionPlacementPredictionDualRidge
 
 
 METRICS = {
@@ -73,6 +79,19 @@ METRICS = {
     "physion_contact_detection": OnlinePhysionContactDetection,
     # topographic metrics
     "orientation_selectivity": OrientationSelectivity,
+    # behavioral metrics (dual ridge readouts of one layer)
+    "dual_ridge_classifier": DualRidgeClassifier,
+    "dual_ridge_cv_classifier": DualRidgeCVClassifier,
+    "dual_ridge_pair_accuracy": DualRidgePairAccuracy,
+    "dual_ridge_rating_correlation": DualRidgeRatingCorrelation,
+    "dual_ridge_large_readout": DualRidgeLargeReadout,
+    "numerosity_comparison": NumerosityComparison,
+    "odd_one_out": OddOneOut,
+    "imagenet_readout_transfer": ImageNetReadoutTransfer,
+    "physion_contact_detection_dual_ridge": PhysionContactDetectionDualRidge,
+    "physion_contact_prediction_dual_ridge": PhysionContactPredictionDualRidge,
+    "physion_placement_detection_dual_ridge": PhysionPlacementDetectionDualRidge,
+    "physion_placement_prediction_dual_ridge": PhysionPlacementPredictionDualRidge,
 }
 
 
@@ -112,6 +131,23 @@ METRIC_GROUPS = {
     "topographic": [
         "orientation_selectivity",
     ],
+    # Behavioral benchmarks: each is scored with one metric.
+    "class_readout": ["dual_ridge_classifier"],
+    "pair_accuracy": ["dual_ridge_pair_accuracy"],
+    "rating_correlation": ["dual_ridge_rating_correlation"],
+    "cv_readout": ["dual_ridge_cv_classifier"],
+    "large_readout": ["dual_ridge_large_readout"],
+    "numerosity": ["numerosity_comparison"],
+    "odd_one_out": ["odd_one_out"],
+    "imagenet_transfer": ["imagenet_readout_transfer"],
+    "physion_contact_dual_ridge": [
+        "physion_contact_detection_dual_ridge",
+        "physion_contact_prediction_dual_ridge",
+    ],
+    "physion_placement_dual_ridge": [
+        "physion_placement_detection_dual_ridge",
+        "physion_placement_prediction_dual_ridge",
+    ],
     # TR-level benchmarks are standalone classes with their own GroupKFold
     # ridge regression (sklearn RidgeCV). They do NOT use the registry's
     # "temporal_ridge" (Ridge3DChunkedMetric), which expects 3D chunked
@@ -138,9 +174,14 @@ _BENCHMARK_METRIC_MAP = [
     ("LeBel2023",         ["offline_regression", "offline_similarity"]),
     ("V1",                ["offline_regression", "offline_similarity",
                            "topographic"]),
-    ("PhysionContact",    ["offline_regression", "offline_similarity"]),
-    ("PhysionPlacement",  ["offline_regression", "offline_similarity"]),
-    ("PhysionIntra",      ["offline_regression", "offline_similarity"]),
+    ("PhysionContact",    ["offline_regression", "offline_similarity",
+                           "physion_contact_dual_ridge"]),
+    ("PhysionPlacement",  ["offline_regression", "offline_similarity",
+                           "physion_placement_dual_ridge"]),
+    ("PhysionIntraContact", ["offline_regression", "offline_similarity",
+                             "physion_contact_dual_ridge"]),
+    ("PhysionIntraPlacement", ["offline_regression", "offline_similarity",
+                               "physion_placement_dual_ridge"]),
     # Online benchmarks
     ("OnlineTVSD",        ["online_regression"]),
     ("OnlinePhysionContact",    ["online_classification",
@@ -151,6 +192,26 @@ _BENCHMARK_METRIC_MAP = [
                                  "physion_placement"]),
     ("OnlinePhysionIntraPlacement", ["online_classification",
                                      "physion_placement"]),
+    # Behavioral benchmarks (SSV2Classification must be before SSV2)
+    ("SSV2Classification", ["class_readout"]),
+    ("HMDB51",            ["class_readout"]),
+    ("UCF101",            ["class_readout"]),
+    ("Diving48",          ["class_readout"]),
+    ("IntPhys2",          ["pair_accuracy"]),
+    ("GRASP",             ["pair_accuracy"]),
+    ("McMahon2023SocialActions", ["rating_correlation"]),
+    ("VTAB",              ["class_readout"]),
+    ("CIFAR10H",          ["class_readout"]),
+    ("FGVCAircraft",      ["class_readout"]),
+    ("SVRT",              ["class_readout"]),
+    ("FMD",               ["cv_readout"]),
+    ("Pathfinder14",      ["large_readout"]),
+    ("LaMem",             ["large_readout"]),
+    ("IRAVEN",            ["large_readout"]),
+    ("Cheng2023Numerosity", ["numerosity"]),
+    ("THINGSOddOneOut",   ["odd_one_out"]),
+    ("ObjectNet",         ["imagenet_transfer"]),
+    ("ModelVsHuman",      ["imagenet_transfer"]),
     ("SSV2",              ["online_classification"]),
     ("AugmentedSSV2",     ["online_classification"]),
 ]

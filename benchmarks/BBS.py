@@ -166,6 +166,11 @@ class BenchmarkScore:
         self.metrics[name] = METRICS[name]
         if metric_params:
             self.metric_params[name] = metric_params
+        # A metric can ask for one row of features per video frame
+        # (flat_frames) and for every feature column (full_width).
+        for flag in ('flat_frames', 'full_width'):
+            if getattr(METRICS[name], flag, False):
+                setattr(self.extractor, flag, True)
 
     def set_metric_params(self, params: dict):
         """Set per-metric init kwargs.
@@ -303,6 +308,11 @@ class BenchmarkScore:
         return results, ceiling
 
     def run(self):
+
+        if self.extractor.full_width and self.use_ridge_smart_memory:
+            print('Ignoring --use-ridge-smart-memory: a metric of this run '
+                  'keeps every feature column.')
+            self.use_ridge_smart_memory = False
 
         # --- Memory Estimation (Warmup) ---
         ridge_metrics_present = any(
