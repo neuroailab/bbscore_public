@@ -35,7 +35,7 @@ class BidirectionalMappingMetric(BaseMetric):
 
     def gridsearch_ridge(self, X: np.ndarray, y: np.ndarray) -> float:
         ridge_cv = RidgeCV(alphas=self.alpha_options,
-                           store_cv_results=True, alpha_per_target=True)
+                           store_cv_results=False, alpha_per_target=True)
         ridge_cv.fit(X, y)
         return ridge_cv.alpha_
 
@@ -46,7 +46,7 @@ class BidirectionalMappingMetric(BaseMetric):
         return super().apply_ceiling(scores, key)
 
     def _ridge(self):
-        return RidgeCV(alphas=self.alpha_options, store_cv_results=True,
+        return RidgeCV(alphas=self.alpha_options, store_cv_results=False,
                        alpha_per_target=True)
 
     @staticmethod

@@ -142,8 +142,9 @@ def test_pipeline(
             pipeline.set_metric_params(merged_metric_params)
             print(f"Metric params set: {merged_metric_params}")
         else:
-            print(
-                f"Warning: Benchmark '{benchmark_identifier}' does not support set_metric_params. Ignoring.")
+            # Online benchmarks take metric params when each metric is added.
+            print("Metric params passed with each metric: "
+                  f"{merged_metric_params}")
 
     # 6. Add Desired Metrics (with compatibility check)
     for metric_name in metric_names:
@@ -154,7 +155,11 @@ def test_pipeline(
                 f"with benchmark '{benchmark_identifier}'.\n"
                 f"  Compatible metrics: {compatible}"
             )
-        pipeline.add_metric(metric_name)
+        if hasattr(pipeline, 'set_metric_params'):
+            pipeline.add_metric(metric_name)
+        else:
+            pipeline.add_metric(
+                metric_name, merged_metric_params.get(metric_name))
 
     # 7. Run the Pipeline
     results = pipeline.run()

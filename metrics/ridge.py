@@ -127,7 +127,7 @@ class RidgeMetric(BaseMetric):
                 # Standard path: full RidgeCV
                 def model_factory():
                     return RidgeCV(alphas=self.alpha_options,
-                                   store_cv_results=True, alpha_per_target=True)
+                                   store_cv_results=False, alpha_per_target=True)
         else:
             X_train_param, X_val_param, y_train_param, y_val_param = train_test_split(
                 source, target, test_size=0.1, random_state=42)
@@ -414,7 +414,7 @@ class RidgeChunkedMetric(RidgeMetric):
             def model_factory():
                 return RidgeCV(
                     alphas=self.alpha_options,
-                    store_cv_results=True,
+                    store_cv_results=False,
                     alpha_per_target=True,
                 )
 
@@ -571,7 +571,7 @@ class Ridge3DChunkedMetric(RidgeMetric):
             def model_factory():
                 return RidgeCV(
                     alphas=self.alpha_options,
-                    store_cv_results=True,
+                    store_cv_results=False,
                     alpha_per_target=True,
                 )
 
@@ -727,7 +727,7 @@ class Ridge3DPerBinMetric(Ridge3DChunkedMetric):
         def model_factory():
             return RidgeCV(
                 alphas=self.alpha_options,
-                store_cv_results=True,
+                store_cv_results=False,
                 alpha_per_target=True,
             )
 
@@ -920,7 +920,7 @@ class InverseRidgeChunkedMetric(RidgeMetric):
         def model_factory():
             return RidgeCV(
                 alphas=self.alpha_options,
-                store_cv_results=True,
+                store_cv_results=False,
                 alpha_per_target=True,
             )
 
