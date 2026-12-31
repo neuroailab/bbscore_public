@@ -6,4 +6,5 @@ from models import MODEL_REGISTRY
 from .loaders import LAYERS, MODELS, ControlledZooModel
 
 for _name in MODELS:
-    MODEL_REGISTRY[_name] = {"class": ControlledZooModel, "model_id_mapping": _name}
+    MODEL_REGISTRY[_name] = {
+        "class": ControlledZooModel, "model_id_mapping": _name}

@@ -121,7 +121,7 @@ class TestPerfectModel(unittest.TestCase):
         np.testing.assert_allclose(rho, self.rho, rtol=1e-12)
 
     def test_undo_spearman_brown(self):
-        # Algonauts voxels store s = 2r/(1+r) of the run-1 vs run-2 r;
+        # Some voxel datasets store s = 2r/(1+r) of the run-1 vs run-2 r;
         # the single-run reliability is r = s / (2 - s).
         signal, _, _, _ = _simulate(n_reps=1)
         rng = np.random.default_rng(1)

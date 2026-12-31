@@ -119,7 +119,8 @@ def fetch(obj, dest):
         os.replace(part, dest)
     got = (os.path.getsize(dest), md5_file(dest))
     if got != (size, md5):
-        raise RuntimeError(f'{dest}: {got[0]} bytes md5 {got[1]}, table {size} bytes md5 {md5}; not used')
+        raise RuntimeError(
+            f'{dest}: {got[0]} bytes md5 {got[1]}, table {size} bytes md5 {md5}; not used')
     with open(mark, 'w') as fh:
         fh.write(md5 + '\n')
     return dest
@@ -143,7 +144,8 @@ def write_checked_copy(src, dst, want_md5, fix=None):
         fix(src, tmp)
     got = md5_file(tmp)
     if got != want_md5:
-        raise RuntimeError(f'{dst}: md5 {got}, expected {want_md5} (left as {tmp})')
+        raise RuntimeError(
+            f'{dst}: md5 {got}, expected {want_md5} (left as {tmp})')
     os.replace(tmp, dst)
     return dst
 
@@ -173,14 +175,16 @@ def unpack(tar, folder, rows_csv):
     part = folder + '.partial'
     for p in (folder, part):
         if os.path.exists(p):
-            raise RuntimeError(f'{p} exists without {folder}.ok (an earlier unpack stopped); move it away and rerun')
+            raise RuntimeError(
+                f'{p} exists without {folder}.ok (an earlier unpack stopped); move it away and rerun')
     os.makedirs(part)
     log(f'unpack {os.path.basename(tar)} -> {folder}')
     subprocess.run(['tar', '-m', '-C', part, '-xf', tar], check=True)
     n = check_files(part, rows_csv)
     os.rename(part, folder)
     with open(folder + '.ok', 'w') as fh:
-        fh.write(f'{n} files checked against {os.path.basename(rows_csv)} md5 {md5_file(rows_csv)}\n')
+        fh.write(
+            f'{n} files checked against {os.path.basename(rows_csv)} md5 {md5_file(rows_csv)}\n')
     log(f'{folder}: {n} files checked')
 
 
@@ -192,15 +196,18 @@ def ensure_photo(s):
         for ex in S.EXTRA_OBJECTS.get(s, []):
             fetch(ex, os.path.join(R, 'in', ex))
         out_rows = os.path.join(R, 'rows', f'{s}_rows.csv')
-        if s == 'lamem':  # the stored runs' rows (43 placeholder rows dropped), kept in the bucket as its own file
-            fixed = fetch(S.LAMEM_FIXED_OBJECT, os.path.join(R, 'in', S.LAMEM_FIXED_OBJECT))
+        # the stored runs' rows (43 placeholder rows dropped), kept in the bucket as its own file
+        if s == 'lamem':
+            fixed = fetch(S.LAMEM_FIXED_OBJECT, os.path.join(
+                R, 'in', S.LAMEM_FIXED_OBJECT))
             write_checked_copy(fixed, out_rows, S.SCORING_ROWS_MD5['lamem'])
         else:
             write_checked_copy(src_rows, out_rows, S.OBJECTS[rows_obj][1])
         folder = os.path.join(R, 'img', s)
         if not os.path.exists(folder + '.ok'):
             tar = fetch(tar_obj, os.path.join(R, 'in', tar_obj))
-            check_tar_md5_file(fetch(tar_obj + '.md5', os.path.join(R, 'in', tar_obj + '.md5')), S.OBJECTS[tar_obj][1])
+            check_tar_md5_file(fetch(
+                tar_obj + '.md5', os.path.join(R, 'in', tar_obj + '.md5')), S.OBJECTS[tar_obj][1])
             unpack(tar, folder, out_rows)
 
 
@@ -228,11 +235,14 @@ def build_ssv2():
         p = os.path.join(out, f)
         got = (os.path.getsize(p), md5_file(p))
         if got != (size, md5):
-            raise RuntimeError(f'rebuilt {p}: {got}, the stored runs used {size} bytes md5 {md5}')
+            raise RuntimeError(
+                f'rebuilt {p}: {got}, the stored runs used {size} bytes md5 {md5}')
         with open(p + '.checked', 'w') as fh:
             fh.write(md5 + '\n')
-    check_tar_md5_file(os.path.join(out, 'ssv2_vid.tar.md5'), S.SSV2_BUILT['ssv2_vid.tar'][1])
-    log(f'ssv2 rebuilt and matches the stored set; the builder work folder {work} is no longer needed')
+    check_tar_md5_file(os.path.join(out, 'ssv2_vid.tar.md5'),
+                       S.SSV2_BUILT['ssv2_vid.tar'][1])
+    log(
+        f'ssv2 rebuilt and matches the stored set; the builder work folder {work} is no longer needed')
     return out
 
 
@@ -241,7 +251,8 @@ def ensure_video(s):
     with lock('data_' + s):
         if s == 'ssv2':
             d = build_ssv2()
-            src_rows, tar = os.path.join(d, 'ssv2_rows.csv'), os.path.join(d, 'ssv2_vid.tar')
+            src_rows, tar = os.path.join(
+                d, 'ssv2_rows.csv'), os.path.join(d, 'ssv2_vid.tar')
         else:
             rows_obj, tar_obj = f'{s}/{s}_rows.csv', f'{s}/{s}_vid.tar'
             src_rows = fetch(rows_obj, os.path.join(R, 'in', rows_obj))
@@ -256,7 +267,8 @@ def ensure_video(s):
                      dict(os.environ), os.path.join(R, 'rows', f'{s}_vcls.log'))
                 write_checked_copy(tmp, out_rows, want)
         else:
-            write_checked_copy(src_rows, out_rows, S.OBJECTS[f'{s}/{s}_rows.csv'][1])
+            write_checked_copy(src_rows, out_rows,
+                               S.OBJECTS[f'{s}/{s}_rows.csv'][1])
         folder = os.path.join(R, 'clips', s)
         if not os.path.exists(folder + '.ok'):
             if tar is None:
@@ -289,16 +301,19 @@ def call(cmd, env, logfile):
     with open(logfile, 'a') as fh:
         fh.write(f'### {time.strftime("%Y-%m-%d %H:%M:%S")} {" ".join(cmd)}\n')
         fh.flush()
-        rc = subprocess.run(cmd, env=env, cwd=REPO, stdout=fh, stderr=subprocess.STDOUT).returncode
+        rc = subprocess.run(cmd, env=env, cwd=REPO, stdout=fh,
+                            stderr=subprocess.STDOUT).returncode
     if rc != 0:
         tail = open(logfile, errors='replace').read()[-3000:]
-        raise RuntimeError(f'exit {rc}: {" ".join(cmd)}\n--- end of {logfile} ---\n{tail}')
+        raise RuntimeError(
+            f'exit {rc}: {" ".join(cmd)}\n--- end of {logfile} ---\n{tail}')
 
 
 def base_env(run_dir):
     e = dict(os.environ)
     e['BBS_ROOT'] = REPO
-    e.setdefault('VG_WEIGHTS', os.path.join(data_home(), 'weights'))  # the photo runner's network weight folder
+    # the photo runner's network weight folder
+    e.setdefault('VG_WEIGHTS', os.path.join(data_home(), 'weights'))
     os.makedirs(e['VG_WEIGHTS'], exist_ok=True)
     e['BL_BATCH'] = os.environ.get('BBS_BATTERY_BATCH', '16')
     cvd = e.get('CUDA_VISIBLE_DEVICES')
@@ -316,7 +331,8 @@ def twin_bank(model):
     bank = os.environ.get('BBS_BATTERY_TWIN_BANK', '')
     if bank:
         if not os.path.isfile(os.path.join(bank, model + '.pt')):
-            raise RuntimeError(f'{model}: $BBS_BATTERY_TWIN_BANK={bank} has no {model}.pt')
+            raise RuntimeError(
+                f'{model}: $BBS_BATTERY_TWIN_BANK={bank} has no {model}.pt')
         return bank
     obj = f'twins/{model}.pt'
     if obj not in S.OBJECTS:
@@ -332,12 +348,14 @@ def wrappers(model, env, run_dir, photo):
     w = []
     if model.startswith('twin_'):
         bank = twin_bank(model)
-        env.update(BL_TWIN_BANK=bank, BL_TWIN_BANK_REQUIRE='1', BL_TWIN_DIR=os.path.join(run_dir, 'twin_records'))
+        env.update(BL_TWIN_BANK=bank, BL_TWIN_BANK_REQUIRE='1',
+                   BL_TWIN_DIR=os.path.join(run_dir, 'twin_records'))
         os.makedirs(env['BL_TWIN_DIR'], exist_ok=True)
         w.append(code('bl_twin_run.py'))
     if photo and model in S.FP32_MODELS:
         env['BL_FP32_MODELS'] = model
-        w.append(code('bl_fp32_run_v2.py'))  # after the twin runner (its import hook must come first)
+        # after the twin runner (its import hook must come first)
+        w.append(code('bl_fp32_run_v2.py'))
     return w
 
 
@@ -345,7 +363,8 @@ def readout_args(model):
     """Kernel-group readout as the stored runs: main zoo float64 (--readout f64), controlled zoo
     --readout f32h --f32h_tries 2 (float32 search + fit on the card, float64 fallback); --ref_dev = where the float64
     work runs (cuda when the card has >= 70 GB, else cpu; same numbers to float64 rounding)."""
-    ro = os.environ.get('BBS_BATTERY_READOUT') or ('f32h' if S.is_controlled_zoo(model) else 'f64')
+    ro = os.environ.get('BBS_BATTERY_READOUT') or (
+        'f32h' if S.is_controlled_zoo(model) else 'f64')
     dev = os.environ.get('BBS_BATTERY_REF_DEV')
     if not dev:
         import torch
@@ -420,10 +439,13 @@ def run(bench, model, layers):
                         cmd = [code('bl_score.py'), '--rows', rows, '--gram',
                                os.path.join(P, 'grams', g, name + '.npy'), '--out_dir', sd]
                     else:
-                        gram = os.path.join(P, 'grams', 'things_raw' if g == 'things' else g, name + '.npy')
-                        cmd = [code('bl_score2.py'), '--mode', g, '--rows', rows, '--grams', gram, '--out_dir', sd]
+                        gram = os.path.join(
+                            P, 'grams', 'things_raw' if g == 'things' else g, name + '.npy')
+                        cmd = [code('bl_score2.py'), '--mode', g, '--rows',
+                               rows, '--grams', gram, '--out_dir', sd]
                         if g == 'cheng':
-                            cmd += ['--items', os.path.join(R, 'in', 'cheng', 'cheng_items.csv')]
+                            cmd += ['--items',
+                                    os.path.join(R, 'in', 'cheng', 'cheng_items.csv')]
                         if g == 'things':
                             cmd += ['--triplets', trip]
                     call([PY, '-u'] + cmd, env, logs)
@@ -431,9 +453,12 @@ def run(bench, model, layers):
                     sd = os.path.join(P, 'scores', 'objectnet_mvh')
                     if not os.path.exists(os.path.join(sd, name + '.csv')):
                         call([PY, '-u', code('bl_score_imx.py'), '--extras',
-                              os.path.join(P, 'scores', 'k_imnet', name + '.extra.npz'),
-                              '--objectnet_rows', os.path.join(rows_dir, 'objectnet_rows.csv'),
-                              '--mvh_rows', os.path.join(rows_dir, 'mvh_rows.csv'),
+                              os.path.join(P, 'scores', 'k_imnet',
+                                           name + '.extra.npz'),
+                              '--objectnet_rows', os.path.join(
+                                  rows_dir, 'objectnet_rows.csv'),
+                              '--mvh_rows', os.path.join(rows_dir,
+                                                         'mvh_rows.csv'),
                               '--mvh_people', os.path.join(R, 'in', 'mvh', 'mvh_people.csv'), '--out_dir', sd],
                              env, logs)
             out = collect(run_dir, env, logs)
@@ -442,10 +467,12 @@ def run(bench, model, layers):
             gd = os.path.join(run_dir, 'video', 'grams', v)
             sd = os.path.join(run_dir, 'video', 'scores', v)
             rows = os.path.join(rows_dir, f'{v}_rows.csv')
-            todo = [l for l in layers if not os.path.exists(os.path.join(gd, safe(f'{model}__{l}') + '.npy'))]
+            todo = [l for l in layers if not os.path.exists(
+                os.path.join(gd, safe(f'{model}__{l}') + '.npy'))]
             if todo:
                 call([PY, '-u'] + w + [code('bl_video_gram_v6.py'), '--model', model, '--layers', ','.join(todo),
-                                       '--rows', rows, '--vid_root', os.path.join(R, 'clips', v), '--out_dir', gd,
+                                       '--rows', rows, '--vid_root', os.path.join(
+                                           R, 'clips', v), '--out_dir', gd,
                                        '--feat_dir', os.path.join(run_dir, 'feat')] + video_args(v, model), env, logs)
             for l in layers:
                 n = safe(f'{model}__{l}')
@@ -453,11 +480,14 @@ def run(bench, model, layers):
                     continue
                 gram = os.path.join(gd, n + '.npy')
                 if kind == 'action':
-                    cmd = [code('bl_score_v3.py'), '--rows', rows, '--gram', gram, '--out_dir', sd]
+                    cmd = [code('bl_score_v3.py'), '--rows', rows,
+                           '--gram', gram, '--out_dir', sd]
                 elif B['scorer'] == 'bl_vscore_isik':
-                    cmd = [code('bl_vscore_isik.py'), '--rows', rows, '--grams', gram, '--out_dir', sd]
+                    cmd = [code('bl_vscore_isik.py'), '--rows',
+                           rows, '--grams', gram, '--out_dir', sd]
                 else:
-                    cmd = [code('bl_vscore.py'), '--rows', rows, '--gram', gram, '--out_dir', sd]
+                    cmd = [code('bl_vscore.py'), '--rows', rows,
+                           '--gram', gram, '--out_dir', sd]
                 call([PY, '-u'] + cmd, env, logs)
             if kind == 'video':
                 out = collect(run_dir, env, logs)
@@ -467,24 +497,29 @@ def run(bench, model, layers):
                     t = read_csv(os.path.join(sd, n + '.csv'))
                     bad = [r for r in t if int(r['n_nonfinite']) != 0]
                     if bad:
-                        raise RuntimeError(f'{n}: {len(bad)} score lines with non-finite gram values')
+                        raise RuntimeError(
+                            f'{n}: {len(bad)} score lines with non-finite gram values')
                     for task in sorted({r['task'] for r in t}):
                         acc = {r['proto']: (float(r['acc_test_refit']), int(r['n_test'])) for r in t
                                if r['task'] == task}
-                        assert sorted(acc) == sorted(B['protos']), (n, task, sorted(acc))
+                        assert sorted(acc) == sorted(
+                            B['protos']), (n, task, sorted(acc))
                         for p in B['protos']:
                             out.append(dict(model=model, layer=l, name=n, set=v, task=f'{task}:{p}', metric='acc',
                                             value=acc[p][0], n=acc[p][1]))
                         out.append(dict(model=model, layer=l, name=n, set=v, task=f'{task}:mean', metric='acc',
-                                        value=sum(acc[p][0] for p in B['protos']) / len(B['protos']),
+                                        value=sum(
+                                            acc[p][0] for p in B['protos']) / len(B['protos']),
                                         n=sum(acc[p][1] for p in B['protos'])))
         else:  # physion
             fam, kinds = B['family'], B['kinds']
             od = os.path.join(run_dir, 'physion', f'{kinds}_{fam}')
             env['SCIKIT_LEARN_DATA'] = data_home()
-            env.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
+            env.setdefault('PYTORCH_CUDA_ALLOC_CONF',
+                           'expandable_segments:True')
             call([PY, '-u'] + w + [code('phys_scale_v4.py'), '--model', model, '--layers', ','.join(layers),
-                                   '--out_root', od, '--feat_dir', os.path.join(run_dir, 'feat'), '--families', fam,
+                                   '--out_root', od, '--feat_dir', os.path.join(
+                                       run_dir, 'feat'), '--families', fam,
                                    '--kinds', kinds, '--workers', str(min(16, os.cpu_count() or 1)), '--no_pin'],
                  env, logs)
             bname = f'OnlinePhysion{kinds}{fam}'
@@ -493,17 +528,21 @@ def run(bench, model, layers):
                 t = [r for r in read_csv(os.path.join(od, n, f'results_{fam}.csv'))
                      if r['benchmark'] == bname and r['method'] == 'ridge']
                 if len(t) != 1:
-                    raise RuntimeError(f'{od}/{n}: {len(t)} ridge lines for {bname}')
+                    raise RuntimeError(
+                        f'{od}/{n}: {len(t)} ridge lines for {bname}')
                 out.append(dict(model=model, layer=l, name=f'{model}__{l}', set=B['set'], task=bname,
                                 metric='gt_accuracy', value=float(t[0]['gt_accuracy']), n=int(t[0].get('n_test') or 0)))
     want = set(layers)
-    out = [r for r in out if r['model'] == model and r['layer'] in want and r['set'] == B['set']]
+    out = [r for r in out if r['model'] ==
+           model and r['layer'] in want and r['set'] == B['set']]
     missing = want - {r['layer'] for r in out}
     if missing:
-        raise RuntimeError(f'{bench} {model}: no scores for layers {sorted(missing)} (see {logs})')
+        raise RuntimeError(
+            f'{bench} {model}: no scores for layers {sorted(missing)} (see {logs})')
     table = os.path.join(run_dir, f'results_{safe(bench)}.csv')
     with open(table + '.tmp', 'w', newline='') as fh:
-        cw = csv.DictWriter(fh, fieldnames=['model', 'layer', 'name', 'set', 'task', 'metric', 'value', 'n'])
+        cw = csv.DictWriter(fh, fieldnames=[
+                            'model', 'layer', 'name', 'set', 'task', 'metric', 'value', 'n'])
         cw.writeheader()
         cw.writerows(out)
     os.replace(table + '.tmp', table)

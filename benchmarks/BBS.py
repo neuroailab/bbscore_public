@@ -165,7 +165,6 @@ class BenchmarkScore:
                 )
             self.metric_params.setdefault(metric_name, {}).update(kwargs)
 
-
     def _process_single_layer_result(self, features_train, features_test, labels_train, labels_test, current_layer_name):
         # Handle dict features (aggregation_mode="none") by extracting the current layer
         if isinstance(features_train, dict):
@@ -650,7 +649,6 @@ class AssemblyBenchmarkScorer:
                     f"Use format {{metric_name: {{**kwargs}}}}."
                 )
             self.metric_params.setdefault(metric_name, {}).update(kwargs)
-
 
     def run(self):
         # 1. Load source

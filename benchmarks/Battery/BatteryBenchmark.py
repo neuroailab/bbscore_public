@@ -21,14 +21,16 @@ class BatteryBenchmark:
 
     def __init__(self, model_identifier, layer_name, batch_size=16, debug=False):
         self.model_identifier = model_identifier
-        layers = layer_name if isinstance(layer_name, (list, tuple)) else [layer_name]
+        layers = layer_name if isinstance(
+            layer_name, (list, tuple)) else [layer_name]
         if list(layers) == ['battery']:
             layers = [l for l, _ in S.stored_layers(model_identifier)]
             if not layers:
                 raise ValueError(f'{model_identifier}: no stored battery layers (not one of the 574 networks); '
                                  'name the layers instead')
         self.layers = list(layers)
-        self.single = not isinstance(layer_name, (list, tuple)) and layer_name != 'battery'
+        self.single = not isinstance(
+            layer_name, (list, tuple)) and layer_name != 'battery'
         self.debug = debug
         self.metrics = []
 
@@ -39,7 +41,8 @@ class BatteryBenchmark:
         if self.debug:
             print(f'[battery] {self.BENCH}: {S.BENCHMARKS[self.BENCH]} model {self.model_identifier} '
                   f'layers {self.layers}', flush=True)
-        rows, table = runner.run(self.BENCH, self.model_identifier, self.layers)
+        rows, table = runner.run(
+            self.BENCH, self.model_identifier, self.layers)
         res = {}
         for l in self.layers:
             r = [x for x in rows if x['layer'] == l]
@@ -49,4 +52,5 @@ class BatteryBenchmark:
 
 
 for _name in S.BENCHMARKS:
-    BENCHMARK_REGISTRY[_name] = type(_name, (BatteryBenchmark,), {'BENCH': _name})
+    BENCHMARK_REGISTRY[_name] = type(
+        _name, (BatteryBenchmark,), {'BENCH': _name})

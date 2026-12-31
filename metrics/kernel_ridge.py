@@ -104,8 +104,8 @@ class KernelRidgeMetric(BaseMetric):
     ):
         # Default = no FIR embedding (delays=[0]); single-trial benchmarks
         # (NSD, TVSD, THINGS-fMRI) have no within-sample HRF structure.
-        # Algonauts2025 passes delays=[0,1,2,3] explicitly for TR-by-TR
-        # fMRI where the HRF spans several TRs.
+        # TR-by-TR fMRI benchmarks, where the HRF spans several TRs, pass
+        # delays=[0,1,2,3] explicitly.
         super().__init__(ceiling)
         self.delays = sorted(delays)
         self.max_delay = max(delays) if delays else 0
@@ -854,7 +854,7 @@ class InverseKernelRidgeMetric(KernelRidgeMetric):
         # model features from brain) regardless of benchmark — features
         # are stimulus-locked, not TR-locked. Force delays=[0],
         # subsample_rate=1 here so callers can't accidentally drop 75%
-        # of training rows by inheriting the Algonauts-style default.
+        # of training rows by inheriting a TR-by-TR default.
         if list(delays) != [0]:
             print(
                 f"[InverseKernelRidgeMetric] ignoring delays={delays}; "

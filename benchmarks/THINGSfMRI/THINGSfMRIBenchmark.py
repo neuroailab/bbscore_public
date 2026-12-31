@@ -28,7 +28,7 @@ The result pkl ends up with:
         soft_matching_fullsum (one pass on the test images, full sum)
 
 Comparing across benchmarks (TVSD V1/V4/IT, NSD V1-V4, BMD FFA/PPA/
-EBA/LOC, Algonauts whole-brain) is then a per-region pkl-aggregation
+EBA/LOC) is then a per-region pkl-aggregation
 step done after all runs land.
 """
 from __future__ import annotations
@@ -393,7 +393,7 @@ class THINGSfMRI(BenchmarkScore):
         )
         # THINGS-fMRI is single-trial betas (HRF already deconvolved). The
         # kernel_ridge default delays=[0,1,2,3] + subsample_rate=4 is for
-        # Algonauts-style TR-by-TR fMRI; here it would concatenate
+        # TR-by-TR fMRI; here it would concatenate
         # unrelated trials as features and drop 75% of training rows.
         self.metric_params.setdefault(
             "kernel_ridge", {}).update({"delays": [0]})

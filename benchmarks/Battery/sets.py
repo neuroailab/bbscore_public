@@ -31,7 +31,8 @@ def _objects():
 OBJECTS = _objects()  # object -> (bytes, md5)
 
 LAMEM_DROP_MD5 = 'ab107e6f8b9a153d9e5a404c952c59c6'
-LAMEM_FIXED_OBJECT = 'lamem/lamem_rows_fixed.csv'  # = lamem_fix_rows(lamem/lamem_rows.csv), md5 503ed7b3...
+# = lamem_fix_rows(lamem/lamem_rows.csv), md5 503ed7b3...
+LAMEM_FIXED_OBJECT = 'lamem/lamem_rows_fixed.csv'
 
 # md5 of the rows file each set is scored with (after the fixes above); None = the bucket rows file as it is
 SCORING_ROWS_MD5 = {
@@ -50,8 +51,10 @@ SSV2_BUILT = {'ssv2_rows.csv': (6093301, '3508f4fd8d7c39d0fcdfd78339381677'),
 
 PHOTO_SETS = ['vtab_natural', 'vtab_specialized', 'vtab_structured', 'cifar10h', 'aircraft', 'fmd', 'cheng', 'things',
               'svrt', 'pf14', 'lamem', 'iraven', 'imnet', 'objectnet', 'mvh']
-VIDEO_SETS = ['intphys2_main', 'grasp_l2', 'isik', 'hmdb51', 'ucf101', 'diving48', 'ssv2']
-EXTRA_OBJECTS = {'cheng': ['cheng/cheng_items.csv'], 'mvh': ['mvh/mvh_people.csv']}
+VIDEO_SETS = ['intphys2_main', 'grasp_l2', 'isik',
+              'hmdb51', 'ucf101', 'diving48', 'ssv2']
+EXTRA_OBJECTS = {'cheng': ['cheng/cheng_items.csv'],
+                 'mvh': ['mvh/mvh_people.csv']}
 
 # Benchmarks. kind:
 #   gram    photo gram group (bl_photo_run_v9.py), then the scorer named in 'scorer' on the stored gram
@@ -62,23 +65,31 @@ EXTRA_OBJECTS = {'cheng': ['cheng/cheng_items.csv'], 'mvh': ['mvh/mvh_people.csv
 # 'set' is the name in the long result table (bl_collect_tasks3.py), 'data' the sets whose files are needed.
 BENCHMARKS = {}
 for _g in ('vtab_natural', 'vtab_specialized', 'vtab_structured', 'cifar10h', 'aircraft'):
-    BENCHMARKS[f'Battery_{_g}'] = dict(kind='gram', group=_g, scorer='bl_score', set=_g, data=[_g])
+    BENCHMARKS[f'Battery_{_g}'] = dict(
+        kind='gram', group=_g, scorer='bl_score', set=_g, data=[_g])
 for _g in ('fmd', 'svrt', 'cheng', 'things'):
-    BENCHMARKS[f'Battery_{_g}'] = dict(kind='gram', group=_g, scorer='bl_score2', set=_g, data=[_g])
-BENCHMARKS['Battery_pathfinder14'] = dict(kind='kernel', group='k_pf14', set='pathfinder14', data=['pf14'])
-BENCHMARKS['Battery_lamem'] = dict(kind='kernel', group='k_lamem', set='lamem', data=['lamem'])
-BENCHMARKS['Battery_iraven'] = dict(kind='kernel', group='k_iraven', set='iraven', data=['iraven'])
+    BENCHMARKS[f'Battery_{_g}'] = dict(
+        kind='gram', group=_g, scorer='bl_score2', set=_g, data=[_g])
+BENCHMARKS['Battery_pathfinder14'] = dict(
+    kind='kernel', group='k_pf14', set='pathfinder14', data=['pf14'])
+BENCHMARKS['Battery_lamem'] = dict(
+    kind='kernel', group='k_lamem', set='lamem', data=['lamem'])
+BENCHMARKS['Battery_iraven'] = dict(
+    kind='kernel', group='k_iraven', set='iraven', data=['iraven'])
 BENCHMARKS['Battery_objectnet'] = dict(kind='kernel', group='k_imnet', set='objectnet',
                                        data=['imnet', 'objectnet', 'mvh'])
-BENCHMARKS['Battery_mvh'] = dict(kind='kernel', group='k_imnet', set='mvh', data=['imnet', 'objectnet', 'mvh'])
+BENCHMARKS['Battery_mvh'] = dict(
+    kind='kernel', group='k_imnet', set='mvh', data=['imnet', 'objectnet', 'mvh'])
 BENCHMARKS['Battery_intphys2'] = dict(kind='video', vset='intphys2_main', scorer='bl_vscore', set='intphys2_main',
                                       data=['intphys2_main'])
 BENCHMARKS['Battery_grasp'] = dict(kind='video', vset='grasp_l2', scorer='bl_vscore', set='grasp_l2',
                                    data=['grasp_l2'])
-BENCHMARKS['Battery_isik'] = dict(kind='video', vset='isik', scorer='bl_vscore_isik', set='isik', data=['isik'])
+BENCHMARKS['Battery_isik'] = dict(
+    kind='video', vset='isik', scorer='bl_vscore_isik', set='isik', data=['isik'])
 for _s, _protos in (('hmdb51', ['s1', 's2', 's3']), ('ucf101', ['s1', 's2', 's3']), ('diving48', ['s1']),
                     ('ssv2', ['s1'])):
-    BENCHMARKS[f'Battery_{_s}'] = dict(kind='action', vset=_s, protos=_protos, set=_s, data=[_s])
+    BENCHMARKS[f'Battery_{_s}'] = dict(
+        kind='action', vset=_s, protos=_protos, set=_s, data=[_s])
 for _k in ('Contact', 'IntraContact', 'Placement', 'IntraPlacement'):
     for _f in ('Detection', 'Prediction'):
         BENCHMARKS[f'Battery_Physion{_k}{_f}'] = dict(kind='physion', kinds=_k, family=_f,

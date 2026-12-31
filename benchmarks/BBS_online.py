@@ -435,7 +435,6 @@ class OnlineBenchmarkScore:
                              f"Original error: {e}. Check if the metric class is an OnlineMetric and "
                              f"if input_feature_dim was correctly inferred or needs to be provided via metric_params.")
 
-
     def run(self) -> Dict:
         all_metric_results = {}
 

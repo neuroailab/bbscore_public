@@ -284,8 +284,7 @@ class THINGSfMRIAssembly(BaseDataset):
         root_dir: cache directory (defaults to ``SCIKIT_LEARN_DATA``).
         subjects: which of sub-01/02/03 to include (default: all 3).
         nc_testset_floor: keep voxels with ``nc_testset > X`` (% EV).
-            Default 20 — comparable to NSD's per-voxel filter and
-            Algonauts's retention philosophy.
+            Default 20 — comparable to NSD's per-voxel filter.
         region_filter: optional ``(column, allowed_values)`` to subset
             after the NCSNR floor (e.g. ``('V1', [1])``).
         split: 'train' (8 640 unique stimuli, single-trial betas, sorted

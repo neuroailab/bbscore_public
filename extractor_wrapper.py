@@ -17,9 +17,8 @@ Two allocation paths for the per-layer feature arrays:
        back to the kernel — without this, sequential writes to a 100+ GB
        memmap grow RSS to match the bytes written.
 
-The memmap path is unused by every benchmark except the Algonauts voxel
-pipeline; keeping it off by default avoids surprising RSS / disk usage
-in unrelated runs.
+The memmap path is unused by the standard benchmarks; keeping it off by
+default avoids surprising RSS / disk usage in unrelated runs.
 """
 import atexit
 import mmap

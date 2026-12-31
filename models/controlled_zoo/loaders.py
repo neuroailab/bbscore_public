@@ -53,7 +53,8 @@ def _read_table():
     with open(TABLE_PATH, newline='') as f:
         rows = list(csv.DictReader(f))
     out = {r['name']: r for r in rows}
-    assert len(out) == len(rows), 'duplicate names in controlled_zoo_models.csv'
+    assert len(out) == len(
+        rows), 'duplicate names in controlled_zoo_models.csv'
     return out
 
 
@@ -81,19 +82,23 @@ def fetch_checkpoint(name):
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         part = path + '.part'
-        print(f'downloading {r["url"]} ({want_bytes / 1e6:.0f} MB) -> {path}', flush=True)
+        print(
+            f'downloading {r["url"]} ({want_bytes / 1e6:.0f} MB) -> {path}', flush=True)
         urllib.request.urlretrieve(r['url'], part)
         got = os.path.getsize(part)
         if got != want_bytes:
             os.remove(part)
-            raise RuntimeError(f'{name}: downloaded {got} bytes, want {want_bytes}')
+            raise RuntimeError(
+                f'{name}: downloaded {got} bytes, want {want_bytes}')
         for kind in ('md5', 'sha256'):
             if r[kind] and _hash(part, kind) != r[kind]:
                 os.remove(part)
-                raise RuntimeError(f'{name}: {kind} of the download does not match the table')
+                raise RuntimeError(
+                    f'{name}: {kind} of the download does not match the table')
         os.replace(part, path)
     elif os.path.getsize(path) != want_bytes:
-        raise RuntimeError(f'{path}: {os.path.getsize(path)} bytes, want {want_bytes}')
+        raise RuntimeError(
+            f'{path}: {os.path.getsize(path)} bytes, want {want_bytes}')
     elif os.environ.get('BBS_CZ_VERIFY') == '1' and _hash(path, 'md5') != r['md5']:
         raise RuntimeError(f'{path}: md5 does not match the table')
     return path
@@ -150,24 +155,28 @@ def build_gokce(model_id, arch, weights, ckpt_path):
     src = 'model_ema_state_dict' if weights == 'ema' else 'model'
     if src not in st:
         raise KeyError(f'{model_id}: checkpoint has no {src}')
-    sd = {k[len(prefix):]: v for k, v in st[src].items() if k.startswith(prefix)}
+    sd = {k[len(prefix):]: v for k, v in st[src].items()
+          if k.startswith(prefix)}
     if not sd:
         raise ValueError(f'{model_id}: no weights start with {prefix}')
-    sd = {(k[len('module.'):] if k.startswith('module.') else k): v for k, v in sd.items()}
+    sd = {(k[len('module.'):] if k.startswith('module.') else k)          : v for k, v in sd.items()}
     head = [h for h in HEADS if h in sd]
     n_cls = int(sd[head[0]].shape[0]) if head else 1000
     if arch == 'alexnet':
         n_cls = int(sd['classifier.6.weight'].shape[0])
     if kind == 'tv':
-        model = getattr(torchvision.models, arch)(weights=None, num_classes=n_cls)
+        model = getattr(torchvision.models, arch)(
+            weights=None, num_classes=n_cls)
     elif kind == 'timm':
         import timm
         kw = dict(embed_dim=192, num_heads=3) if arch == 'deit_tiny' else {}
         name = {'deit_tiny': 'deit3_small_patch16_224', 'deit_small': 'deit3_small_patch16_224',
                 'deit_base': 'deit3_base_patch16_224', 'deit_large': 'deit3_large_patch16_224'}[arch]
-        model = timm.create_model(name, pretrained=False, num_classes=n_cls, **kw)
+        model = timm.create_model(
+            name, pretrained=False, num_classes=n_cls, **kw)
     else:
-        spec = importlib.util.spec_from_file_location('bbs_cornet_s', os.path.join(REPO_ROOT, 'models/cornet/cornet_s.py'))
+        spec = importlib.util.spec_from_file_location(
+            'bbs_cornet_s', os.path.join(REPO_ROOT, 'models/cornet/cornet_s.py'))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         model = mod.CORnet_S()
@@ -189,7 +198,8 @@ def safe_load_vit(path):
     # version string. Only these plain data types are allowed.
     torch.serialization.add_safe_globals([argparse.Namespace, types.SimpleNamespace, datetime.timedelta, np.ndarray,
                                           np.dtype, np.core.multiarray._reconstruct,
-                                          (np.core.multiarray.scalar, 'numpy.core.multiarray.scalar'),
+                                          (np.core.multiarray.scalar,
+                                           'numpy.core.multiarray.scalar'),
                                           torch.torch_version.TorchVersion]
                                          + [getattr(np.dtypes, n) for n in dir(np.dtypes) if n.endswith('DType')])
     try:
@@ -199,7 +209,8 @@ def safe_load_vit(path):
             extra = torch.serialization.get_unsafe_globals_in_checkpoint(path)
         except Exception:
             extra = '?'
-        raise RuntimeError(f'{path}: safe load refused ({str(e)[:300]}); globals in file: {extra}')
+        raise RuntimeError(
+            f'{path}: safe load refused ({str(e)[:300]}); globals in file: {extra}')
 
 
 def strip(sd, prefix):
@@ -219,14 +230,17 @@ def build_vit(r, path):
     if fam == 'hub' and 'dinov2' in name:
         kw['img_size'] = 224
     if fam == 'hub':
-        name = name + '.' + r['model_id'][len('hub-'):].split('.', 1)[1]   # timm name + pretrained tag
+        # timm name + pretrained tag
+        name = name + '.' + r['model_id'][len('hub-'):].split('.', 1)[1]
     elif fam in ('openclip', 'slip'):
         kw['num_classes'] = 0
-    info = {'family': fam, 'timm_name': name, **{f'kw_{k}': v for k, v in kw.items()}}
+    info = {'family': fam, 'timm_name': name, **
+            {f'kw_{k}': v for k, v in kw.items()}}
 
     if fam == 'augreg':
         w = np.load(path, allow_pickle=False)
-        kw['num_classes'] = int(w['head/bias'].shape[0]) if 'head/bias' in w.files else 0
+        kw['num_classes'] = int(w['head/bias'].shape[0]
+                                ) if 'head/bias' in w.files else 0
         n_file = int(sum(w[k].size for k in w.files))
         n_arrays = len(w.files)
         w.close()
@@ -236,11 +250,14 @@ def build_vit(r, path):
     model = timm.create_model(name, pretrained=False, **kw)
 
     if fam == 'augreg':
-        model.load_pretrained(path)    # timm _load_weights: np.load without pickle, raises on a missing array
+        # timm _load_weights: np.load without pickle, raises on a missing array
+        model.load_pretrained(path)
         n_model = int(sum(p.numel() for p in model.parameters()))
         if n_model != n_file:
-            raise ValueError(f'{r["model_id"]}: npz holds {n_file} numbers, model has {n_model}')
-        info.update(num_classes=kw['num_classes'], npz_arrays=n_arrays, n_numbers=n_file)
+            raise ValueError(
+                f'{r["model_id"]}: npz holds {n_file} numbers, model has {n_model}')
+        info.update(num_classes=kw['num_classes'],
+                    npz_arrays=n_arrays, n_numbers=n_file)
     else:
         if fam == 'hub':
             import safetensors.torch
@@ -254,16 +271,20 @@ def build_vit(r, path):
         elif fam == 'openclip':
             from timm.models.vision_transformer import checkpoint_filter_fn
             ck = safe_load_vit(path)
-            sd = checkpoint_filter_fn(ck, model)   # 'module.visual.' open_clip keys -> timm keys; text tower left out
-            dropped = [k for k in sd if k.startswith('head.')]   # image projection into the joint space
+            # 'module.visual.' open_clip keys -> timm keys; text tower left out
+            sd = checkpoint_filter_fn(ck, model)
+            # image projection into the joint space
+            dropped = [k for k in sd if k.startswith('head.')]
             sd = {k: v for k, v in sd.items() if not k.startswith('head.')}
             info['dropped'] = dropped
         else:
             ck = safe_load_vit(path)
             sd = strip(ck['state_dict'], 'module.visual.')
         model.load_state_dict(sd, strict=True)
-        info.update(num_classes=int(getattr(model, 'num_classes', -1)), n_tensors=len(sd))
-    same = [n for (n, a), (_, b) in zip(init.named_parameters(), model.named_parameters()) if torch.equal(a, b)]
+        info.update(num_classes=int(
+            getattr(model, 'num_classes', -1)), n_tensors=len(sd))
+    same = [n for (n, a), (_, b) in zip(init.named_parameters(),
+                                        model.named_parameters()) if torch.equal(a, b)]
     # CLIP image projection in timm form: head.weight = proj, head.bias = 0, either added by timm's conversion (openai file)
     # or stored as zeros in the file (laion2b file). The starting value is 0 too. Allowed only for that one tensor, only
     # when it is all zeros; the head is not used for the block outputs.
@@ -271,7 +292,8 @@ def build_vit(r, path):
         same.remove('head.bias')
         info['zero_head_bias'] = 'added by conversion' if 'head.bias' not in raw_keys else 'zeros in file'
     if same:
-        raise ValueError(f'{r["model_id"]}: {len(same)} parameters still at their starting value: {same[:8]}')
+        raise ValueError(
+            f'{r["model_id"]}: {len(same)} parameters still at their starting value: {same[:8]}')
     info['n_params'] = int(sum(p.numel() for p in model.parameters()))
     del init
     model.eval()
@@ -298,15 +320,18 @@ class ControlledZooModel(BaseModelLoader):
         if r['zoo'] == 'gokce':
             _, resize, crop, interp, _ = recipe(r['model_id'], r['arch'])
             self.mean, self.std = IMNET_MEAN, IMNET_STD
-            m, self.info = build_gokce(r['model_id'], r['arch'], r['weights'], path)
+            m, self.info = build_gokce(
+                r['model_id'], r['arch'], r['weights'], path)
         else:
-            resize, crop, interp = int(r['resize']), int(r['crop']), r['interp']
+            resize, crop, interp = int(
+                r['resize']), int(r['crop']), r['interp']
             self.mean = tuple(float(x) for x in r['mean'].split())
             self.std = tuple(float(x) for x in r['std'].split())
             assert len(self.mean) == 3 and len(self.std) == 3
             m, self.info = build_vit(r, path)
         self.name = identifier
-        self.config = {'model_id': identifier, 'resize_size': resize, 'crop_size': crop, 'interpolation': interp}
+        self.config = {'model_id': identifier, 'resize_size': resize,
+                       'crop_size': crop, 'interpolation': interp}
         self.model = torch.compile(m)
         print(f"Model '{identifier}' loaded successfully.")
         return self.model
@@ -324,7 +349,8 @@ class ControlledZooModel(BaseModelLoader):
         tf = A.Compose([
             A.Resize(self.config['resize_size'], self.config['resize_size'], p=1.0,
                      interpolation=get_interpolation_mode(self.config['interpolation'])),
-            A.CenterCrop(self.config['crop_size'], self.config['crop_size'], p=1.0),
+            A.CenterCrop(self.config['crop_size'],
+                         self.config['crop_size'], p=1.0),
             A.Normalize(mean=list(self.mean), std=list(self.std)),
             ToTensorV2(),
         ])

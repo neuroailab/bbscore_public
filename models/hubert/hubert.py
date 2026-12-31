@@ -36,7 +36,7 @@ class HuBERT:
         """
         if isinstance(input_data, torch.Tensor):
             input_data = input_data.numpy()
-        # Algonauts audio chunks are mostly 32855 samples per TR but shorter
+        # Audio chunks are mostly 32855 samples per TR but shorter
         # (~24476) at clip boundaries. Force a uniform per-sample length so
         # the worker DataLoader can collate via torch.stack.
         TARGET_LEN = 32855
