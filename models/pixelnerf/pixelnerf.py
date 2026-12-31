@@ -151,7 +151,8 @@ class PixelNerf:
                 conf = ConfigFactory.parse_file(config_path)
                 self.model = make_model(conf["model"])
                 self.model.load_state_dict(
-                    torch.load(model_path, map_location='cpu'))
+                    torch.load(
+                        model_path, map_location='cpu', weights_only=False))
                 return self.model.encoder.half()
         raise ValueError(
             f"Unknown model identifier: {identifier}. "

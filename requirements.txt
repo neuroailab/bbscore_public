@@ -54,6 +54,9 @@ pytorch-lightning
 geotorch
 torchdiffeq
 
+# mmengine imports (mmaction2 video models)
+importlib-metadata<5
+
 # git model imports
 r3m @ git+https://github.com/facebookresearch/r3m.git#egg=r3m
 selavi @ git+https://github.com/YingtianDt/selavi.git
@@ -65,3 +68,16 @@ openstl @ git+https://github.com/thekej/OpenSTL.git
 S3D_HowTo100M @ git+https://github.com/YingtianDt/S3D_HowTo100M
 vonenet @ git+https://github.com/dicarlolab/vonenet.git
 jepa @ git+https://github.com/thekej/jepa.git
+# --- model wrappers added in PR #feat/add-model-wrappers ---
+# OpenCLIP / DFN-CLIP / MetaCLIP family.
+open_clip_torch
+# ImageBind multimodal alignment encoder.
+imagebind @ git+https://github.com/facebookresearch/ImageBind.git@main
+# Sapiens2 — requires Python 3.12+; pip skips this line on older interpreters.
+sapiens @ git+https://github.com/facebookresearch/sapiens2.git@main; python_version >= "3.12"
+# LAION-fMRI benchmark data interface. Imported lazily (only needed to RUN the
+# LAIONfMRI benchmark, not to load the registry), so left commented — install
+# into the run env: pip install "laion-fmri @ git+https://github.com/ViCCo-Group/LAION-fMRI.git@main"
+# Raw stimulus images additionally require accepting the LAION-fMRI Data Use
+# Agreement + configuring AWS creds before `laion-fmri download-stimuli`.
+# laion-fmri @ git+https://github.com/ViCCo-Group/LAION-fMRI.git@main

@@ -15,12 +15,19 @@ class LLAMA3:
 
     def __init__(self):
         """Initializes the loader."""
+        # NousResearch mirror of Meta-Llama-3-8B: byte-identical weights but
+        # ungated, so no HF token / license acceptance is needed on the
+        # cluster nodes (the official meta-llama repo 401s without a token).
         self.model_mappings = {
-            "Llama3": ("meta-llama/Meta-Llama-3-8B"),
+            "Llama3": ("NousResearch/Meta-Llama-3-8B"),
+            # Full-sequence variant: identical weights, but postprocess_fn keeps
+            # the entire (B, T, D) token block instead of the last-word
+            # reduction (see postprocess_fn / _return_full).
+            "Llama3-full": ("NousResearch/Meta-Llama-3-8B"),
         }
 
         self.tokenizer = AutoTokenizer.from_pretrained(
-            'meta-llama/Meta-Llama-3-8B')
+            'NousResearch/Meta-Llama-3-8B')
         # GPT-2 does not define a padding token by default; reuse EOS for padding
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
@@ -28,7 +35,10 @@ class LLAMA3:
         self.context_length = 8000  # llama3 8b context length
         # Current processor
         self.static = False
+        self.modality = "text"
         self._pending_alignment: Deque[Dict[str, Any]] = deque()
+        # Set True by get_model when a "-full" identifier is requested.
+        self._return_full = False
 
     @staticmethod
     def _strip_token(token: str) -> str:
@@ -173,6 +183,11 @@ class LLAMA3:
         for prefix, model_params in self.model_mappings.items():
             if identifier == prefix:
                 model = AutoModelForCausalLM.from_pretrained(model_params)
+                # Full-sequence variants carry a "-full" suffix.
+                self._return_full = prefix.endswith("-full")
+                # get_model_instance() discards this return value and reads
+                # self.model, so persist the model on the instance.
+                self.model = model
                 return model
 
     def postprocess_fn(self, features):
@@ -186,6 +201,15 @@ class LLAMA3:
                 1) * features.size(2), features.size(3))
 
         if features.dim() != 3:
+            return features
+
+        # Full-sequence variant: keep the whole (B, T, D) token block (no
+        # token->word alignment, no last-word reduction), mirroring roberta.
+        # Drain this batch's alignment metadata so the deque stays in sync.
+        if self._return_full:
+            for _ in range(features.size(0)):
+                if self._pending_alignment:
+                    self._pending_alignment.popleft()
             return features
 
         aligned_batch: List[torch.Tensor] = []

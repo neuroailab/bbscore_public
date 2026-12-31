@@ -12,6 +12,7 @@ class Wav2Vec2:
         }
         self.processor = None
         self.static = True
+        self.modality = "audio"
 
     def get_model(self, identifier):
         hf_name = self.model_mappings[identifier]

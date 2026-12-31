@@ -148,7 +148,8 @@ class S3DHowTo100M:
             self.model = S3D(dict_path, 512)
 
             # Load state dict
-            state_dict = torch.load(model_path, map_location="cpu")
+            state_dict = torch.load(
+                model_path, map_location="cpu", weights_only=False)
             self.model.load_state_dict(state_dict)
 
             self.model.eval()

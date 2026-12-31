@@ -468,7 +468,7 @@ class TVSDAssemblyFull10msBins(TVSDAssembly):
             get_data_home(), TVSDAssembly.__name__
         )
         super().__init__(root_dir=root, region='Full',
-                         timebin_length='default',
+                         timebin_length=10,
                          **kwargs)
 
 
@@ -573,7 +573,7 @@ class TVSDAssemblyFull10msBinsOneVsAll(TVSDAssembly):
             get_data_home(), TVSDAssembly.__name__
         )
         super().__init__(root_dir=root, region='Full', repetition=True,
-                         timebin_length='default', mapping_procedure='one_vs_all',
+                         timebin_length=10, mapping_procedure='one_vs_all',
                          **kwargs)
 
 

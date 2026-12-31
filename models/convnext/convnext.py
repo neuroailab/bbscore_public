@@ -57,6 +57,10 @@ class ConvNeXt:
         # Process with ConvNeXt processor
         return self.processor(img, return_tensors="pt").pixel_values
 
+    def postprocess_fn(self, features_np):
+        batch_size, T = features_np.shape[0], features_np.shape[1]
+        return features_np.reshape(batch_size, T, -1)
+
     def get_model(self, identifier):
         """
         Loads a ConvNeXt model based on the identifier.

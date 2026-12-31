@@ -75,7 +75,12 @@ class BaseModelLoader:
         else:
             model = getattr(torchvision.models, model_name)(weights=None)
             if num_classes != 1000 and output_head:
-                *head_path, final_layer = output_head.split('.')
+                # Strip "model." prefix for torchvision models (they don't have a model wrapper)
+                output_head_path = output_head
+                if output_head_path.startswith("model."):
+                    # Remove "model." prefix
+                    output_head_path = output_head_path[6:]
+                *head_path, final_layer = output_head_path.split('.')
                 head_module = functools.reduce(
                     getattr, head_path, model) if head_path else model
                 in_features = getattr(head_module, final_layer).in_features
@@ -93,7 +98,7 @@ class BaseModelLoader:
         model.load_state_dict(state_dict, strict=True)
         model.eval()
 
-        self.model = model
+        self.model = torch.compile(model)
         print(f"Model '{self.config['model_id']}' loaded successfully.")
         return self.model
 

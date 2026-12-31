@@ -87,7 +87,7 @@ class DFM:
         # 6) Normalize exactly as GroupNormalize((.5,.5,.5),(.5,.5,.5))
         arr = F.normalize(arr, self.mean, self.std)
 
-        return arr[::2].half()
+        return arr[::2]
 
     def get_model(self, identifier):
         """
@@ -139,7 +139,8 @@ class DFM:
                     print('Loading LSTM Weights')
 
                     # Load the checkpoint
-                    ckpt = torch.load(model_path, map_location='cpu')
+                    ckpt = torch.load(
+                        model_path, map_location='cpu', weights_only=False)
 
                     # Remove 'module.' prefix if present
                     new_ckpt = OrderedDict()
@@ -152,7 +153,7 @@ class DFM:
                     self.model.load_state_dict(new_ckpt)
                     print('Loaded')
 
-                self.model = torch.compile(self.model.half())
+                self.model = self.model.float()
                 return self.model
 
         raise ValueError(

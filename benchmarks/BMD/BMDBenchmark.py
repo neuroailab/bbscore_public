@@ -44,7 +44,7 @@ class BMD_V1(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -63,7 +63,7 @@ class BMD_V2(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -82,7 +82,7 @@ class BMD_V3(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -101,7 +101,7 @@ class BMD_V4(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -120,7 +120,7 @@ class BMD_IPS123(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -139,7 +139,7 @@ class BMD_IPS0(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -158,7 +158,7 @@ class BMD_LOC(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -177,7 +177,7 @@ class BMD_PFop(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -196,7 +196,7 @@ class BMD_7AL(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -215,7 +215,7 @@ class BMD_PFt(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -234,7 +234,7 @@ class BMD_OFA(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -253,7 +253,7 @@ class BMD_BA2(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -272,7 +272,7 @@ class BMD_EBA(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -291,7 +291,7 @@ class BMD_FFA(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -310,7 +310,7 @@ class BMD_MT(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -329,7 +329,7 @@ class BMD_RSC(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -348,7 +348,7 @@ class BMD_STS(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -367,7 +367,7 @@ class BMD_TOS(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -386,7 +386,7 @@ class BMD_V3ab(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -405,7 +405,7 @@ class BMD_V1d(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -424,7 +424,7 @@ class BMD_V1v(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -443,7 +443,7 @@ class BMD_V2d(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -462,7 +462,7 @@ class BMD_V2v(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -481,7 +481,7 @@ class BMD_V3d(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -500,7 +500,7 @@ class BMD_V3v(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 
@@ -519,7 +519,7 @@ class BMD_BMD(BenchmarkScore):
             assembly_train_kwargs={'train': True},
             assembly_test_kwargs={'train': False},
             batch_size=batch_size,
-            num_workers=0,
+            num_workers=4,
             debug=debug,
         )
 

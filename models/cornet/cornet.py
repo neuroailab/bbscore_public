@@ -6,7 +6,6 @@ from PIL import Image
 import torchvision.transforms.v2 as T_v2
 from sklearn.datasets import get_data_home
 from google.cloud import storage
-from google.auth.exceptions import DefaultCredentialsError
 from google.auth import default
 from collections import OrderedDict
 
@@ -14,6 +13,14 @@ from collections import OrderedDict
 from .cornet_z import CORnet_Z
 from .cornet_r import CORnet_R
 from .cornet_rt import CORnet_RT
+from .cornet_rt_aligned import (
+    CORnet_RT_V1, CORnet_RT_V2, CORnet_RT_V4, CORnet_RT_IT,
+    CORnet_RT_V1_Final, CORnet_RT_V4_Final, CORnet_RT_IT_Final,
+    CORnet_RT_V1_First, CORnet_RT_V2_First, CORnet_RT_V4_First, CORnet_RT_IT_First, CORnet_RT_Decoder_First,
+    CORnet_RT_V1_Third, CORnet_RT_V2_Third, CORnet_RT_V4_Third, CORnet_RT_IT_Third, CORnet_RT_Decoder_Third,
+    CORnet_RT_V1_Fifth, CORnet_RT_V2_Fifth, CORnet_RT_V4_Fifth, CORnet_RT_IT_Fifth, CORnet_RT_Decoder_Fifth,
+    CORnet_RT_Decoder,
+)
 from .cornet_s import CORnet_S
 
 
@@ -35,6 +42,98 @@ class CORNET:
             },
             "CORNET-RT": {
                 "class": CORnet_RT,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V1": {
+                "class": CORnet_RT_V1,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V2": {
+                "class": CORnet_RT_V2,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V4": {
+                "class": CORnet_RT_V4,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-IT": {
+                "class": CORnet_RT_IT,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-DECODER": {
+                "class": CORnet_RT_Decoder,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V1-FINAL": {
+                "class": CORnet_RT_V1_Final,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V4-FINAL": {
+                "class": CORnet_RT_V4_Final,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-IT-FINAL": {
+                "class": CORnet_RT_IT_Final,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V1-FIRST": {
+                "class": CORnet_RT_V1_First,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V2-FIRST": {
+                "class": CORnet_RT_V2_First,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V4-FIRST": {
+                "class": CORnet_RT_V4_First,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-IT-FIRST": {
+                "class": CORnet_RT_IT_First,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-DECODER-FIRST": {
+                "class": CORnet_RT_Decoder_First,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V1-THIRD": {
+                "class": CORnet_RT_V1_Third,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V2-THIRD": {
+                "class": CORnet_RT_V2_Third,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V4-THIRD": {
+                "class": CORnet_RT_V4_Third,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-IT-THIRD": {
+                "class": CORnet_RT_IT_Third,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-DECODER-THIRD": {
+                "class": CORnet_RT_Decoder_Third,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V1-FIFTH": {
+                "class": CORnet_RT_V1_Fifth,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V2-FIFTH": {
+                "class": CORnet_RT_V2_Fifth,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-V4-FIFTH": {
+                "class": CORnet_RT_V4_Fifth,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-IT-FIFTH": {
+                "class": CORnet_RT_IT_Fifth,
+                "gcs_path": "cornet/cornet_rt-933c001c.pth",
+            },
+            "CORNET-RT-DECODER-FIFTH": {
+                "class": CORnet_RT_Decoder_Fifth,
                 "gcs_path": "cornet/cornet_rt-933c001c.pth",
             },
             "CORNET-S": {
@@ -60,28 +159,47 @@ class CORNET:
 
     def _fetch_gcs_weights(self, gcs_path: str, local_path: str):
         """Downloads weights from GCS if they don't exist locally."""
-        if os.path.exists(local_path):
+        if os.path.exists(local_path) and os.path.getsize(local_path) > 0:
             print(f"Weights already exist at {local_path}, skipping download.")
             return
 
         print(
             f"Downloading model weights from gs://{self.gcs_bucket_name}/{gcs_path} to {local_path}...")
+
+        # Download to a temp path and atomically rename on success so a failed
+        # or partial download never leaves a poisoned (e.g. 0-byte) cache file
+        # that a later run would mistake for a complete download.
+        tmp_path = local_path + ".tmp"
+
+        def _download(client):
+            blob = client.bucket(self.gcs_bucket_name).blob(gcs_path)
+            blob.download_to_filename(tmp_path)
+            os.replace(tmp_path, local_path)
+
+        # The weights bucket (stanford_neuroai_models) is public. Authenticated
+        # access fails several ways on cluster hosts: no credentials
+        # (DefaultCredentialsError), credentials with no resolvable project
+        # (OSError "Project was not passed"), or stale/revoked credentials that
+        # only blow up at token refresh during the download itself
+        # (RefreshError). Try authenticated first, then retry the download with
+        # an anonymous client on ANY failure.
         try:
             credentials, project = default()
-            client = storage.Client(credentials=credentials)
-        except DefaultCredentialsError:
+            _download(storage.Client(project=project, credentials=credentials))
+            print("Download complete.")
+            return
+        except Exception as e:
             print(
-                "Warning: Could not find default Google Cloud credentials. Trying anonymous access.")
-            client = storage.Client.create_anonymous_client()
+                f"Warning: authenticated GCS access failed ({e}); retrying with "
+                "anonymous access (public bucket).")
 
         try:
-            bucket = client.bucket(self.gcs_bucket_name)
-            blob = bucket.blob(gcs_path)
-            blob.download_to_filename(local_path)
-            print("Download complete.")
+            _download(storage.Client.create_anonymous_client())
+            print("Download complete (anonymous).")
         except Exception as e:
             raise ConnectionError(
-                f"Failed to download from GCS: {e}. Ensure permissions are correct or run 'gcloud auth application-default login'.")
+                f"Failed to download from GCS: {e}. Ensure permissions are "
+                "correct or run 'gcloud auth application-default login'.")
 
     def preprocess_fn(self, input_data, fps=None):
         """
@@ -148,5 +266,7 @@ class CORNET:
 
     def postprocess_fn(self, features_np):
         """Flattens the output of the model for benchmarking."""
+        if features_np.ndim >= 4 and features_np.shape[1] == 1:
+            features_np = features_np.squeeze(1)
         batch_size, t = features_np.shape[0], features_np.shape[1]
         return features_np.reshape(batch_size, t, -1)

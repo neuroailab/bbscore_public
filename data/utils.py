@@ -223,8 +223,8 @@ def split_half_consistency(data, n_splits=50, aggregate=np.mean, rng=None):
         num = np.sum(C1 * C2, axis=0)
         denom = np.sqrt(np.sum(C1 * C1, axis=0) * np.sum(C2 * C2, axis=0))
 
-        corr = num / denom
-        corr = np.nan_to_num(corr)
+        # Avoid division by zero: set corr to 0 where denom is 0
+        corr = np.divide(num, denom, out=np.zeros_like(num), where=denom != 0)
         sb = 2.0 * corr / (1.0 + corr)
 
         scores[s, :] = sb
@@ -232,6 +232,38 @@ def split_half_consistency(data, n_splits=50, aggregate=np.mean, rng=None):
         return aggregate(scores, axis=0)
     else:
         return scores
+
+
+def harmonic_mean_reps(counts, axis=0):
+    """Effective repeat count of a mean whose repeat count varies.
+
+    The noise variance of a condition mean is sigma^2 / n_i, so its
+    average over conditions is sigma^2 / n_eff with n_eff the
+    harmonic mean of the n_i.
+    """
+    counts = np.asarray(counts, dtype=np.float64)
+    return 1.0 / np.mean(1.0 / counts, axis=axis)
+
+
+def reliability_of_mean(reps, n_target, n_splits=50, rng=None):
+    """Per-unit reliability of a condition mean over n_target repeats.
+
+    reps: (m, n_conditions, n_units), the same m repeats for every
+    condition. An even number of repeats is used, so the two halves
+    match; the Spearman-Brown split-half then gives rho_m, the
+    reliability of an m-repeat mean. The scored target averages
+    n_target repeats (scalar or one per unit; see harmonic_mean_reps),
+    so with k = n_target / m:
+        rho = k * rho_m / (1 + (k - 1) * rho_m)
+    Negative rho_m is set to 0. The result bounds R^2 of the target.
+    """
+    m = reps.shape[0] - reps.shape[0] % 2
+    if m < 2:
+        raise ValueError("Need at least 2 repeats per condition.")
+    rho_m = split_half_consistency(reps[:m], n_splits=n_splits, rng=rng)
+    rho_m = np.clip(rho_m, 0.0, 1.0)
+    k = np.asarray(n_target, dtype=np.float64) / m
+    return k * rho_m / (1.0 + (k - 1.0) * rho_m)
 
 
 def one_vs_all_consistency(data, aggregate=np.mean):
@@ -271,8 +303,8 @@ def one_vs_all_consistency(data, aggregate=np.mean):
         num = np.sum(C1 * C2, axis=0)                   # (n_units,)
         denom = np.sqrt(np.sum(C1 * C1, axis=0) *
                         np.sum(C2 * C2, axis=0))        # (n_units,)
-        corr = num / denom
-        corr = np.nan_to_num(corr)                      # replace 0/0 with 0
+        # Avoid division by zero: set corr to 0 where denom is 0
+        corr = np.divide(num, denom, out=np.zeros_like(num), where=denom != 0)
 
         # Spearman–Brown correction: r_sb = 2r / (1 + r)
         sb = 2.0 * corr / (1.0 + corr)

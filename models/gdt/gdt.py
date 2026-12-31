@@ -31,8 +31,9 @@ class GDTVideo:
             "GDT-HowTo100M": "gs://stanford_neuroai_models/gdt/gdt_HT100M.pth",
         }
 
-        # Default parameters
-        self.processor = T.Compose([T.ToTensor()])
+        # Default parameters. Keep pixels in 0-255: clip_augmentation
+        # divides by 255 itself.
+        self.processor = T.Compose([T.PILToTensor()])
         self.fps = 30
 
         # Static flag
@@ -106,7 +107,11 @@ class GDTVideo:
                 frames = [frames[i] for i in indices]
 
         frames = torch.stack(frames)
-        return clip_augmentation(frames.permute(0, 2, 3, 1))
+        # GDT test-time sampling: short side to 224, centre crop, no
+        # flip. The defaults (spatial_idx=-1) are training augmentation.
+        return clip_augmentation(
+            frames.permute(0, 2, 3, 1), spatial_idx=1,
+            min_scale=224, max_scale=224, crop_size=224)
 
     def get_model(self, identifier):
         """

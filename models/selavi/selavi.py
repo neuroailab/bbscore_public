@@ -30,8 +30,8 @@ class SeLaVi:
             "SeLaVi-AVE": "https://dl.fbaipublicfiles.com/selavi/selavi_ave.pth",
             "SeLaVi-VGG-Sound": "https://dl.fbaipublicfiles.com/selavi/selavi_vgg_sound.pth"
         }
-        # We’ll keep a simple “normalize to [0,1]” processor
-        self.processor = lambda vid: vid.float().div(255)
+        # Keep pixels in 0-255: clip_augmentation divides by 255 itself.
+        self.processor = lambda vid: vid.float()
         self.fps = 30
         self.static = False
 
@@ -81,12 +81,16 @@ class SeLaVi:
             idx = torch.linspace(0, T0-1, steps=T1).long()
             video = video[idx]
 
-        # 3) TO TENSOR [T, C, H, W] + NORMALIZE
+        # 3) TO TENSOR [T, C, H, W]
         video = video.permute(0, 3, 1, 2)      # → [T,C,H,W]
-        video = self.processor(video)          # → float in [0,1]
+        video = self.processor(video)          # → float in [0,255]
 
         # 4) FINAL CLIP AUGMENTATION (expects [T,H,W,C])
-        return clip_augmentation(video.permute(0, 2, 3, 1))
+        # GDT test-time sampling: short side to 224, centre crop, no
+        # flip. The defaults (spatial_idx=-1) are training augmentation.
+        return clip_augmentation(
+            video.permute(0, 2, 3, 1), spatial_idx=1,
+            min_scale=224, max_scale=224, crop_size=224)
 
     def get_model(self, identifier):
         """
@@ -151,7 +155,8 @@ class SeLaVi:
 
                 # Load weights
                 state_dict_ = torch.load(
-                    weights_path, map_location="cpu")['model']
+                    weights_path, map_location="cpu",
+                    weights_only=False)['model']
                 state_dict = {}
                 for k, v in list(state_dict_.items()):
                     if k.startswith("module.video_network."):

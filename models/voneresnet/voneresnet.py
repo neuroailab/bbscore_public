@@ -114,7 +114,8 @@ class VOneResNet50NS:
             print(f"Loading {identifier} ...")
 
             # Load checkpoint data to get flags
-            ckpt_data = torch.load(weights_path, map_location='cpu')
+            ckpt_data = torch.load(
+                weights_path, map_location='cpu', weights_only=False)
 
             # Extract initialization flags
             flags = ckpt_data['flags']

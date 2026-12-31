@@ -8,6 +8,8 @@ BBScore is a framework for benchmarking deep learning models against neural (fMR
 - **Data Analysis Notebook (By Josh Wilson)**
   [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1Hwkro4UnmqsXWso6MEz25P1b3a0RWpbg?usp=sharing)
 
+Using a coding agent, or running on a Stanford cluster? See `agent_guide.md`.
+
 ## Quick Start
 
 ### 1. Check Your System

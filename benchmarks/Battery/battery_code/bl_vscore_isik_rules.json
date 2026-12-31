@@ -1,0 +1,15 @@
+{
+ "written": "2026-12-01, before bl_vscore_isik.py and before any Isik score of the 803-layer video run existed",
+ "card": "readout card 2, option A, of the approved battery page (user: 'picks fine', 2026-11-25)",
+ "set": "isik: 250 clips of isik_rows.csv; split column: 200 train, 50 test (the published split); asserted",
+ "ratings": ["indoor", "expanse", "transitivity", "agent_distance", "facingness", "joint_action", "communication",
+             "cooperation", "dominance", "intimacy", "valence", "arousal"],
+ "never_pooled": "each of the 12 ratings is its own readout and its own score; no mean over ratings is a result",
+ "gram": "the raw N x N float64 Gram of bl_video_gram.py v2 (one layer, 40 frames spread over the clip); its json must name the same rows csv (md5) and n_rows",
+ "readout": "dual-form ridge of bl_score.py: kernel centred on the fitting clips, float64 eigh (eigenvalues below 0 set to 0), alpha = lam x mean diagonal of the centred fitting kernel, the 21 lams of phys_scale_v5.py (1e-6 .. 1e4, half-decade steps), target centred on the fitting clips",
+ "lam_choice": "5-fold CV inside the 200 train clips only: folds = np.array_split(np.random.RandomState(42).permutation(200), 5) over the train clips in file order; criterion = minus the summed squared error pooled over all held-out train clips; ties to the larger lam",
+ "refit": "one fit on all 200 train clips at the chosen lam",
+ "score": "Pearson r between the readout and the rating over the 50 test clips (headline); Spearman rho also written; r is nan (flagged) if the readout is constant over the test clips",
+ "kept": "every test clip's prediction (npz), so a bootstrap over clips can be run later without refitting",
+ "no_model": "no network is run here; the test clips are never used to pick lam or anything else"
+}

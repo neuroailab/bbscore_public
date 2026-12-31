@@ -18,6 +18,15 @@ NCSNR_THRESHOLD = 0.2
 class NSDStimulusSet(BaseDataset):
     """Dataset for the NSD stimulus set (images)."""
 
+    _GCS_BASE_URL = 'https://storage.googleapis.com/bbscore_datasets/nsd'
+
+    _GDRIVE_FILE_IDS = {
+        'subj01': '13cRiwhjurCdr4G2omRZSOMO_tmatjdQr',
+        'subj02': '1MO9reLoV4fqu6Weh4gmE78KJVtxg72ID',
+        'subj05': '11dPt3Llj6eAEDJnaRy8Ch5CxfeKijX_t',
+        'subj07': '1HX-6t4c6js6J_vP4Xo0h1fbK2WINpwem',
+    }
+
     def __init__(
         self,
         root_dir: Optional[str] = None,
@@ -52,15 +61,6 @@ class NSDStimulusSet(BaseDataset):
                 ),
             ]
         )
-
-    _GCS_BASE_URL = 'https://storage.googleapis.com/bbscore_datasets/nsd'
-
-    _GDRIVE_FILE_IDS = {
-        'subj01': '13cRiwhjurCdr4G2omRZSOMO_tmatjdQr',
-        'subj02': '1MO9reLoV4fqu6Weh4gmE78KJVtxg72ID',
-        'subj05': '11dPt3Llj6eAEDJnaRy8Ch5CxfeKijX_t',
-        'subj07': '1HX-6t4c6js6J_vP4Xo0h1fbK2WINpwem',
-    }
 
     def _download_nsd_data(self, subj: str):
         """Download NSD data for a subject (for images)."""
@@ -119,6 +119,15 @@ class NSDStimulusSet(BaseDataset):
 class NSDAssembly(BaseDataset):
     """Dataset for the NSD fMRI data (assembly)."""
 
+    _GCS_BASE_URL = 'https://storage.googleapis.com/bbscore_datasets/nsd'
+
+    _GDRIVE_FILE_IDS = {
+        'subj01': '13cRiwhjurCdr4G2omRZSOMO_tmatjdQr',
+        'subj02': '1MO9reLoV4fqu6Weh4gmE78KJVtxg72ID',
+        'subj05': '11dPt3Llj6eAEDJnaRy8Ch5CxfeKijX_t',
+        'subj07': '1HX-6t4c6js6J_vP4Xo0h1fbK2WINpwem',
+    }
+
     def __init__(
         self,
         root_dir: Optional[str] = None,
@@ -147,15 +156,18 @@ class NSDAssembly(BaseDataset):
         self.data = {}  # Store data for each subject
         self.test_fmri_data = None
         self.ncsnr_data = None
+        self.ceiling_data = None
 
-    _GCS_BASE_URL = 'https://storage.googleapis.com/bbscore_datasets/nsd'
+    @staticmethod
+    def ncsnr_to_reliability(ncsnr, n_reps):
+        """Reliability of an n_reps-trial mean from single-trial NCSNR.
 
-    _GDRIVE_FILE_IDS = {
-        'subj01': '13cRiwhjurCdr4G2omRZSOMO_tmatjdQr',
-        'subj02': '1MO9reLoV4fqu6Weh4gmE78KJVtxg72ID',
-        'subj05': '11dPt3Llj6eAEDJnaRy8Ch5CxfeKijX_t',
-        'subj07': '1HX-6t4c6js6J_vP4Xo0h1fbK2WINpwem',
-    }
+        ncsnr is signal sd over single-trial noise sd, so the mean of
+        n_reps trials has reliability ncsnr^2 / (ncsnr^2 + 1/n_reps):
+        the share of its variance that is signal, which bounds R^2.
+        """
+        ncsnr = np.asarray(ncsnr, dtype=np.float64)
+        return ncsnr ** 2 / (ncsnr ** 2 + 1.0 / n_reps)
 
     def _download_nsd_data(self, subj: str):
         """Download NSD data for a subject."""
@@ -318,6 +330,7 @@ class NSDAssembly(BaseDataset):
 
         all_responses = []
         all_ncsnr = []
+        all_ceiling = []
 
         for subj in self.subjects:
             if subj not in self.data:
@@ -335,6 +348,8 @@ class NSDAssembly(BaseDataset):
                 ),
                 axis=2,
             )
+            # Axis 1 holds the repeats; the target is their mean.
+            n_reps = test_brain_data_cat.shape[1]
             test_brain_data_cat = np.mean(test_brain_data_cat, axis=1)
 
             subj_test_fmri_data, subj_test_ncsnr = self._get_data_dict(
@@ -346,27 +361,32 @@ class NSDAssembly(BaseDataset):
 
             all_responses.append(subj_test_fmri_data)
             all_ncsnr.append(subj_test_ncsnr)
+            all_ceiling.append(
+                self.ncsnr_to_reliability(subj_test_ncsnr, n_reps))
 
         self.test_fmri_data = np.concatenate(all_responses, axis=1)
+        # Raw single-trial NCSNR (NSDSynthetic reuses it).
         self.ncsnr_data = np.concatenate(all_ncsnr, axis=0)
-        # self.ncsnr_data = (np.power(self.ncsnr_data,2) / (np.power(self.ncsnr_data,2) + 1/3))
+        # Ceiling: reliability of the scored repeat mean per voxel.
+        self.ceiling_data = np.concatenate(all_ceiling, axis=0)
 
     def get_assembly(self):
         """
         Prepare and return the fMRI data assembly and ceiling.
 
         This function calls `prepare_data` to ensure the data is prepared,
-        then returns the prepared `test_fmri_data` and `ncsnr_data`.
+        then returns the prepared `test_fmri_data` and `ceiling_data`.
 
         Args:
             regions: The brain region(s) to prepare data for.
 
         Returns:
             A tuple containing the fMRI data assembly (np.ndarray) and the
-            NCSNR ceiling array (np.ndarray).
+            ceiling per voxel (np.ndarray): the reliability of the
+            repeat-averaged response, ncsnr^2 / (ncsnr^2 + 1/n_reps).
         """
         self.prepare_data(self.regions)  # Ensure data is prepared
-        return self.test_fmri_data, self.ncsnr_data
+        return self.test_fmri_data, self.ceiling_data
 
     def __len__(self):
         if self.test_fmri_data is None:

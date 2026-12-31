@@ -12,8 +12,8 @@ Method:
 5. Per-voxel Pearson correlation between the two halves
 6. Spearman-Brown correction: r_ceiling = 2*r / (1 + r)
 
-Usage (on node14):
-    python compute_splithalf_ceiling.py --data-dir /data2/thekej/bbscore_data/ds003020
+Usage:
+    python compute_splithalf_ceiling.py --data-dir /path/to/bbscore_data/ds003020
 """
 
 import argparse

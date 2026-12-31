@@ -62,7 +62,8 @@ class BMDStimulusSet(BaseDataset):
         tensor_batch = vr.get_batch(idxs)
 
         # Convert each frame to a PIL Image
-        frames = [Image.fromarray(frame.numpy()) for frame in tensor_batch]
+        tensor_np = tensor_batch.asnumpy()
+        frames = [Image.fromarray(tensor_np[i]) for i in range(len(tensor_np))]
 
         # If fewer than 30, repeat the last frame
         if frames:
@@ -257,7 +258,7 @@ class BMDAssembly(BaseDataset):
         roi_pattern = re.compile(
             r"ROI-(?P<roi>[^_]+)_indices\.pkl"
         )
-        for filename in os.listdir(first_subject_dir):
+        for filename in sorted(os.listdir(first_subject_dir)):
             match = roi_pattern.match(filename)
             if match:
                 available_rois.append(match.group("roi"))

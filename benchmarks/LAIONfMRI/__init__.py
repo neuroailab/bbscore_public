@@ -1,0 +1,1 @@
+from benchmarks.LAIONfMRI.LAIONfMRIBenchmark import LAIONfMRI

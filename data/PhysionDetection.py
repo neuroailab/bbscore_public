@@ -163,7 +163,8 @@ class PhysionDetection(BaseDataset):
     def _prepare_videos(self):
         self._download_physion_data()
         if not self.train:
-            ds = xr.open_dataset(self.local_behavioral_nc)
+            # Use h5netcdf engine to avoid HDF5/CUDA conflicts
+            ds = xr.open_dataset(self.local_behavioral_nc, engine='h5netcdf')
             target_key = "choice" if self.placement else "responseBool"
             self.behavioral_data = ds[target_key].groupby(
                 "stimulus_id").mean(dim="presentation")

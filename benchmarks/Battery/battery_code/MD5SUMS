@@ -1,0 +1,17 @@
+b6a9c6688623eee0a314e9615d71d50e  bl_build_vidcls.py
+67c86a55c49ef0195175fda40982b33f  bl_collect_tasks3.py
+4ad45c586804e51792aaeaf8d23a2563  bl_fp32_run_v2.py
+0ef60d324d08b8ee2b961076de1a0ddd  bl_photo_run_v9.py
+613b79969f0261700eff2b4276cd32c0  bl_score_imx.py
+24b7c289beffab4fa77d2c3e326080c6  bl_score_v3.py
+da0d6bdd814d10f01bf57013a3d92464  bl_score.py
+6b28b3f0917f3d967d031f6915345301  bl_score2_rules.json
+a62369f0b86862f7699627d89d8901d4  bl_score2.py
+374999a0494a470ff2175498882eb8d3  bl_twin_run.py
+e3256fed24a4389de3e6334ece2d263a  bl_vcls_rows.py
+0e829bd3281a4ef968cd8d20adf5725c  bl_video_gram_v6.py
+bc200b2e67989d29412ded8d778cc172  bl_vscore_isik_rules.json
+f316d897b54e4afffec31cbff8c7b5ea  bl_vscore_isik.py
+467046fd40457c11e30a879f285c26ea  bl_vscore.py
+a9179a5b993b91ef30e5cd1bfc9710c3  layers_main.csv
+1714b4843570de50f809412b10055f7b  phys_scale_v4.py

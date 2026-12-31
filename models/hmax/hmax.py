@@ -17,10 +17,10 @@ from torchvision.transforms import v2
 
 
 class HMAX:
-    """Loads pre-trained ConvNeXt models."""
+    """Loads pre-trained HMAX models."""
 
     def __init__(self):
-        """Initializes the ConvNeXt loader."""
+        """Initializes the HMAX loader."""
         self.model_mappings = {
             "HMAX": "gs://stanford_neuroai_models/hmax/universal_patch_set.mat",
         }
@@ -82,13 +82,13 @@ class HMAX:
 
     def get_model(self, identifier):
         """
-        Loads a HMAX model based on the identifier.
+        Loads an HMAX model based on the identifier.
 
         Args:
-            identifier (str):  Identifier for the ConvNeXt variant.
+            identifier (str): Identifier for the HMAX variant.
 
         Returns:
-            model: The loaded ConvNeXt model.
+            model: The loaded HMAX model.
 
         Raises:
             ValueError: If the identifier is unknown.
@@ -130,10 +130,10 @@ class HMAX:
         )
 
     def postprocess_fn(self, features_np):
-        """Postprocesses ResNet model output by flattening features.
+        """Postprocesses HMAX model output by flattening features.
 
         Args:
-            features_np (np.ndarray): Output features from ResNet model
+            features_np (np.ndarray): Output features from HMAX model
                 as a numpy array. Expected shape:
                 (batch_size, seq_len, feature_dim) or (seq_len, feature_dim)
 

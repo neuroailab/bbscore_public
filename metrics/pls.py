@@ -85,7 +85,7 @@ class PLSMetric(BaseMetric):
 
         processed_scores = {}
         for key, value in raw_scores.items():
-            ceiled_scores = self.apply_ceiling(value)
+            ceiled_scores = self.apply_ceiling(value, key)
             ceiled_median_scores = (
                 np.median(ceiled_scores, axis=1)
                 if ceiled_scores.ndim > 1

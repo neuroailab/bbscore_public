@@ -16,12 +16,18 @@ from scipy.stats import pearsonr
 import wandb
 
 
-# Import loss functions
+# Import loss functions and calibrated probe
 # These are imported here to avoid circular imports with the metrics package
 def _import_loss_functions():
     """Lazy import of loss functions."""
     from .losses import pearson_correlation_loss, compute_scale_ratio, ccc_loss
     return pearson_correlation_loss, compute_scale_ratio, ccc_loss
+
+
+def _import_calibrated_probe():
+    """Lazy import of CalibratedLinearProbe."""
+    from .utils import CalibratedLinearProbe
+    return CalibratedLinearProbe
 
 
 class OnlineLinearClassifier(OnlineMetric):
@@ -77,6 +83,8 @@ class OnlineTransformerClassifier(OnlineMetric):
         device: str = 'cuda' if torch.cuda.is_available() else 'cpu',
         ceiling: Optional[np.ndarray] = None,
         scheduler_type: str = "wsd",
+        gradient_accumulation_steps: int = 1,
+        use_mixed_precision: bool = True,
     ):
         internal_model_params = {
             "embed_dim": embed_dim,
@@ -89,9 +97,8 @@ class OnlineTransformerClassifier(OnlineMetric):
             input_feature_dim=input_feature_dim,
             internal_model_type="transformer",
             internal_model_params=internal_model_params,
-            lr_options=lr_options if lr_options else [
-                1e-3],  # [1e-4, 5e-5],
-            wd_options=wd_options if wd_options else [0],
+            lr_options=lr_options if lr_options else [3e-4, 1e-3, 3e-3],
+            wd_options=wd_options if wd_options else [0.01],
             n_epochs=n_epochs,
             patience=patience,
             batch_size=batch_size,
@@ -99,6 +106,8 @@ class OnlineTransformerClassifier(OnlineMetric):
             ceiling=ceiling,
             task_type="classification",
             scheduler_type=scheduler_type,
+            gradient_accumulation_steps=gradient_accumulation_steps,
+            use_mixed_precision=use_mixed_precision,
         )
 
     def compute_raw(
@@ -134,6 +143,7 @@ class OnlineTransformerRegressor(OnlineMetric):
         ceiling: Optional[np.ndarray] = None,
         # 'deterministic_scheduler', 'warmup_stable_decay', # Option for scheduler
         scheduler_type: str = 'wsd',
+        gradient_accumulation_steps: int = 1,
     ):
         internal_model_params = {
             "embed_dim": embed_dim,
@@ -154,6 +164,7 @@ class OnlineTransformerRegressor(OnlineMetric):
             ceiling=ceiling,
             task_type="regression",
             scheduler_type=scheduler_type,
+            gradient_accumulation_steps=gradient_accumulation_steps,
         )
         # Override internal_output_dim for regression specifically
         self.internal_output_dim = output_dim
@@ -188,6 +199,7 @@ class OnlineNeuralTransformerRegressor(OnlineMetric):
         ceiling: Optional[np.ndarray] = None,
         # 'deterministic_scheduler', 'warmup_stable_decay', # Option for scheduler
         scheduler_type: str = 'wsd',
+        gradient_accumulation_steps: int = 1,
     ):
         internal_model_params = {
             "embed_dim": embed_dim,
@@ -209,6 +221,7 @@ class OnlineNeuralTransformerRegressor(OnlineMetric):
             task_type="regression",
             scheduler_type=scheduler_type,
             feature_normalization="none",
+            gradient_accumulation_steps=gradient_accumulation_steps,
         )
         # Override internal_output_dim for regression specifically
         self.internal_output_dim = output_dim
@@ -298,16 +311,20 @@ class OnlineLinearRegressor(OnlineMetric):
         scheduler_type: str = 'warmup_cosine',
         correlation_weight: float = 0.5,
         loss_type: str = 'mse',
+        use_calibration: bool = False,
+        use_posthoc_scale: bool = False,
+        optimizer_type: str = 'sgd',
+        momentum: float = 0.0,
     ):
         """
-        Online Linear Ridge Regressor with L2 regularization in the loss function.
+        Online Linear Ridge Regressor with L2 regularization.
 
         Args:
             input_feature_dim: Dimensionality of input features
             num_classes: Unused for regression, kept for compatibility
             output_dim: Number of target variables for regression
             lr_options: Learning rates to try in grid search.
-            wd_options: L2 regularization strengths to try in grid search.
+            wd_options: If provided, overrides the default weight_decay.
             n_epochs: Maximum number of training epochs.
             patience: Early stopping patience.
             batch_size: Batch size for training.
@@ -316,7 +333,7 @@ class OnlineLinearRegressor(OnlineMetric):
             scheduler_type: Type of LR scheduler to use. Options:
                             'reduce_on_plateau': Adaptive LR based on validation score.
                             'warmup_stable_decay': Pre-defined schedule with warmup, stable, and decay phases.
-                            'warmup_cosine' (default): Warmup followed by cosine annealing.
+                            'warmup_cosine': Warmup + cosine annealing (recommended for adamw).
             correlation_weight: Weight for correlation/CCC loss in combined/ccc_mse modes (default: 0.5).
             loss_type: Loss function type (default: 'mse'). Options:
                        'mse': Mean squared error only
@@ -324,13 +341,25 @@ class OnlineLinearRegressor(OnlineMetric):
                        'combined': (1-w)*MSE + w*(1-corr) - prone to scale collapse
                        'ccc': Concordance Correlation Coefficient (RECOMMENDED) - handles scale naturally
                        'ccc_mse': (1-w)*MSE + w*(1-CCC) - CCC with MSE for absolute error
+            use_calibration: Whether to use learnable per-neuron scale/bias (default: False).
+            use_posthoc_scale: Whether to apply post-hoc scale recovery (default: False).
+            optimizer_type: 'sgd' (legacy) or 'adamw'.
+                           AdamW uses decoupled weight decay, disables L2-in-loss.
         """
-        self.alpha = [0, 0.05, 0.1]  # , 0.2, 0.25, 0.3, 0.35, 0.1]
+        self.alpha = [0, 0.05, 0.1]
         self._mean, self._std = None, None
         self.correlation_weight = correlation_weight
-        # Use true L2 regularization in loss instead of weight decay
-        # This matches sklearn ridge exactly and allows gradients to flow for finetuning
-        self.use_l2_in_loss = True
+        self.use_posthoc_scale = use_posthoc_scale
+        self._posthoc_scale = None
+        self.optimizer_type = optimizer_type.lower()
+        self.momentum = momentum
+
+        # AdamW: use native decoupled weight decay, no L2 in loss
+        # SGD/LBFGS: use L2 in loss (LBFGS doesn't support weight_decay natively)
+        if self.optimizer_type == 'adamw':
+            self.use_l2_in_loss = False
+        else:
+            self.use_l2_in_loss = True
 
         # Validate loss type
         valid_loss_types = ['mse', 'correlation', 'combined', 'ccc', 'ccc_mse']
@@ -338,11 +367,14 @@ class OnlineLinearRegressor(OnlineMetric):
             raise ValueError(
                 f"Invalid loss_type: {loss_type}. Choose from {valid_loss_types}")
         self.loss_type = loss_type
+        self.use_calibration = use_calibration
 
-        # Validate and store the scheduler type
-        if scheduler_type not in ['reduce_on_plateau', 'warmup_stable_decay', 'deterministic_scheduler', 'warmup_cosine']:
+        # For adamw, default to warmup_cosine if user didn't explicitly set scheduler
+        valid_schedulers = ['reduce_on_plateau', 'warmup_stable_decay',
+                            'deterministic_scheduler', 'warmup_cosine']
+        if scheduler_type not in valid_schedulers:
             raise ValueError(
-                f"Invalid scheduler_type: {scheduler_type}. Choose 'reduce_on_plateau', 'warmup_stable_decay', or 'warmup_cosine'.")
+                f"Invalid scheduler_type: {scheduler_type}. Choose from {valid_schedulers}.")
         self.scheduler_type = scheduler_type
 
         effective_lr_options = lr_options if lr_options else [1e-3, 1e-4]
@@ -366,6 +398,26 @@ class OnlineLinearRegressor(OnlineMetric):
             scheduler_type=scheduler_type,
         )
         self.internal_output_dim = output_dim
+
+        # LBFGS is incompatible with mixed precision (must be after super().__init__)
+        if self.optimizer_type == 'lbfgs':
+            self.use_mixed_precision = False
+
+    def _get_internal_model(self) -> nn.Module:
+        """Override to use CalibratedLinearProbe when use_calibration is True."""
+        if self.use_calibration:
+            CalibratedLinearProbe = _import_calibrated_probe()
+            model = CalibratedLinearProbe(
+                self.input_feature_dim,
+                self.internal_output_dim,
+                use_calibration=True
+            )
+        else:
+            # Use the default linear model from parent
+            from metrics.utils import LinearInternalModel
+            model = LinearInternalModel(
+                self.input_feature_dim, self.internal_output_dim)
+        return model.to(self.device)
 
     @torch.no_grad()
     def _precompute_normalization_stats(self, extractor, dataloader):
@@ -467,6 +519,77 @@ class OnlineLinearRegressor(OnlineMetric):
             return predictions * self._label_std + self._label_mean
         return predictions
 
+    def _apply_posthoc_scale(self, predictions: torch.Tensor) -> torch.Tensor:
+        """Apply post-hoc scale correction to match sklearn ridge solution.
+
+        This rescales each neuron's predictions to have the correct scale relative to targets.
+        The scale factor is computed as: scale = cov(pred, target) / var(pred)
+        This is equivalent to the optimal least-squares scaling that minimizes MSE.
+        """
+        if self._posthoc_scale is not None:
+            # Scale is (D,) tensor, predictions are (N, D)
+            # Center predictions, scale, then re-center to target mean
+            pred_centered = predictions - self._posthoc_pred_mean
+            scaled = pred_centered * self._posthoc_scale
+            return scaled + self._posthoc_target_mean
+        return predictions
+
+    @torch.no_grad()
+    def _compute_posthoc_scale(self, extractor, dataloader, model):
+        """Compute optimal per-neuron scale factors from validation data.
+
+        Uses the formula: scale = cov(pred, target) / var(pred)
+        This ensures predictions have the correct variance to match targets,
+        closing the gap between SGD ridge and sklearn's closed-form solution.
+        """
+        model.eval()
+        all_preds = []
+        all_targets = []
+
+        for batch_data, batch_labels_raw in dataloader:
+            labels_raw = self._unpack_labels(batch_labels_raw)
+
+            if isinstance(batch_data, dict):
+                features = extractor.extract_features_for_batch(batch_data)
+            else:
+                features = extractor.extract_features_for_batch(
+                    batch_data.to(self.device))
+            features = self._normalize_features(features)
+            # Ensure features match model dtype (fixes Half/Float mismatch from autocast)
+            features = features.float()
+            outputs = model(features)
+            outputs_denorm = self._denormalize_predictions(outputs)
+
+            all_preds.append(outputs_denorm.cpu())
+            all_targets.append(labels_raw.cpu())
+
+        preds = torch.cat(all_preds, dim=0)  # (N, D)
+        targets = torch.cat(all_targets, dim=0)  # (N, D)
+
+        # Compute per-neuron statistics
+        pred_mean = preds.mean(dim=0)  # (D,)
+        target_mean = targets.mean(dim=0)  # (D,)
+
+        pred_centered = preds - pred_mean
+        target_centered = targets - target_mean
+
+        # Covariance and variance (per neuron)
+        cov = (pred_centered * target_centered).mean(dim=0)  # (D,)
+        pred_var = pred_centered.var(dim=0, unbiased=False)  # (D,)
+
+        # Optimal scale: cov(pred, target) / var(pred)
+        # Clamp to avoid division by zero and extreme scales
+        scale = cov / (pred_var + 1e-8)
+        scale = torch.clamp(scale, 0.1, 10.0)  # Reasonable bounds
+
+        self._posthoc_scale = scale.to(self.device)
+        self._posthoc_pred_mean = pred_mean.to(self.device)
+        self._posthoc_target_mean = target_mean.to(self.device)
+
+        # Log scale statistics
+        print(f"Post-hoc scale recovery: mean={scale.mean():.3f}, median={scale.median():.3f}, "
+              f"min={scale.min():.3f}, max={scale.max():.3f}")
+
     def train_and_evaluate(
         self,
         extractor: 'OnlineFeatureExtractor',
@@ -520,21 +643,51 @@ class OnlineLinearRegressor(OnlineMetric):
 
             internal_model = self._get_internal_model()
             internal_model = nn.DataParallel(internal_model)
-            # When using L2 in loss, set weight_decay=0 to avoid double regularization
-            # This ensures gradients flow properly for model finetuning
-            optimizer_wd = 0.0 if self.use_l2_in_loss else wd
-            optimizer = optim.SGD(
-                internal_model.parameters(),
-                lr=lr,
-                weight_decay=optimizer_wd,
-                momentum=0  # To make your SGD process as close as possible to the optimization problem that Ridge regression solves
-            )
-            # Store current alpha for L2 loss computation
-            current_l2_alpha = wd if self.use_l2_in_loss else 0.0
+
+            # Create optimizer based on optimizer_type
+            optimizer_type = getattr(self, 'optimizer_type', 'sgd')
+            if optimizer_type == 'adamw':
+                # AdamW: decoupled weight decay, no L2-in-loss
+                optimizer = optim.AdamW(
+                    internal_model.parameters(),
+                    lr=lr,
+                    weight_decay=wd,
+                    betas=(0.9, 0.999),
+                    eps=1e-8,
+                )
+                current_l2_alpha = 0.0
+            elif optimizer_type == 'lbfgs':
+                # LBFGS: quasi-Newton, handles step size via line search
+                # L2 regularization must be in loss (no native weight_decay)
+                optimizer = optim.LBFGS(
+                    internal_model.parameters(),
+                    lr=lr,
+                    max_iter=20,
+                    history_size=10,
+                    line_search_fn='strong_wolfe',
+                )
+                current_l2_alpha = wd
+            else:
+                # SGD with optional momentum
+                optimizer_wd = 0.0 if self.use_l2_in_loss else wd
+                optimizer = optim.SGD(
+                    internal_model.parameters(),
+                    lr=lr,
+                    weight_decay=optimizer_wd,
+                    momentum=self.momentum,
+                    nesterov=self.momentum > 0,
+                )
+                current_l2_alpha = wd if self.use_l2_in_loss else 0.0
+
+            # LBFGS uses line search internally; force reduce_on_plateau
+            if optimizer_type == 'lbfgs':
+                active_scheduler_type = 'reduce_on_plateau'
 
             if active_scheduler_type == 'reduce_on_plateau':
+                # AdamW: gentler LR reduction (0.5x); SGD: aggressive (0.1x)
+                plateau_factor = 0.5 if optimizer_type == 'adamw' else 0.1
                 scheduler = ReduceLROnPlateau(
-                    optimizer, mode='max', factor=0.1, patience=5)
+                    optimizer, mode='max', factor=plateau_factor, patience=5)
             elif active_scheduler_type == 'deterministic_scheduler':
                 total_steps = self.n_epochs * len(train_dataloader)
                 scheduler = torch.optim.lr_scheduler.LinearLR(
@@ -577,8 +730,9 @@ class OnlineLinearRegressor(OnlineMetric):
             current_best_model_state_epoch = None
             epochs_no_improve = 0
 
+            opt_label = optimizer_type.upper()
             epoch_bar = tqdm(range(
-                self.n_epochs), desc=f"Training (lr={lr}, wd={wd}, alpha={self.alpha})", leave=False)
+                self.n_epochs), desc=f"Training {opt_label} (lr={lr}, wd={wd})", leave=False)
             for epoch in epoch_bar:
                 internal_model.train()
                 total_train_loss = 0.0
@@ -622,8 +776,7 @@ class OnlineLinearRegressor(OnlineMetric):
                                 loss = (1 - self.correlation_weight) * \
                                     mse_loss + self.correlation_weight * corr_loss
 
-                            # Add true L2 regularization to loss (matches sklearn ridge exactly)
-                            # This allows gradients to flow for model finetuning
+                            # Add true L2 regularization to loss (SGD only)
                             if self.use_l2_in_loss and current_l2_alpha > 0:
                                 l2_reg = 0.0
                                 for param in internal_model.parameters():
@@ -645,39 +798,83 @@ class OnlineLinearRegressor(OnlineMetric):
                             features = extractor.extract_features_for_batch(
                                 batch_data.to(self.device))
                         features = self._normalize_features(features)
-                        outputs = internal_model(features)
-                        outputs = torch.clamp(outputs, -10.0, +10.0)
-                        mse_loss = nn.functional.mse_loss(outputs, labels)
-                        # Compute loss based on loss_type
-                        if self.loss_type == 'mse':
-                            loss = mse_loss
-                        elif self.loss_type == 'correlation':
-                            loss = pearson_correlation_loss(outputs, labels)
-                        elif self.loss_type == 'ccc':
-                            loss = ccc_loss(outputs, labels)
-                        elif self.loss_type == 'ccc_mse':
-                            ccc_loss_val = ccc_loss(outputs, labels)
-                            loss = (1 - self.correlation_weight) * mse_loss + \
-                                self.correlation_weight * ccc_loss_val
-                        else:  # combined
-                            corr_loss = pearson_correlation_loss(
-                                outputs, labels)
-                            loss = (1 - self.correlation_weight) * \
-                                mse_loss + self.correlation_weight * corr_loss
+                        features = features.float()
 
-                        # Add true L2 regularization to loss (matches sklearn ridge exactly)
-                        # This allows gradients to flow for model finetuning
-                        if self.use_l2_in_loss and current_l2_alpha > 0:
-                            l2_reg = 0.0
-                            for param in internal_model.parameters():
-                                l2_reg = l2_reg + torch.sum(param ** 2)
-                            loss = loss + current_l2_alpha * l2_reg
+                        if optimizer_type == 'lbfgs':
+                            # LBFGS requires a closure that recomputes forward/loss
+                            lbfgs_cache = {}
 
-                        loss = self._stabilize_loss(loss)
-                        loss.backward()
-                        torch.nn.utils.clip_grad_norm_(
-                            internal_model.parameters(), max_norm=self.gradient_clip_norm)
-                        optimizer.step()
+                            def closure():
+                                optimizer.zero_grad()
+                                out = internal_model(features)
+                                out = torch.clamp(out, -10.0, +10.0)
+                                mse_l = nn.functional.mse_loss(out, labels)
+                                if self.loss_type == 'mse':
+                                    l = mse_l
+                                elif self.loss_type == 'correlation':
+                                    l = pearson_correlation_loss(out, labels)
+                                elif self.loss_type == 'ccc':
+                                    l = ccc_loss(out, labels)
+                                elif self.loss_type == 'ccc_mse':
+                                    ccc_l = ccc_loss(out, labels)
+                                    l = (1 - self.correlation_weight) * mse_l + \
+                                        self.correlation_weight * ccc_l
+                                else:  # combined
+                                    corr_l = pearson_correlation_loss(
+                                        out, labels)
+                                    l = (1 - self.correlation_weight) * \
+                                        mse_l + self.correlation_weight * corr_l
+                                # L2 regularization in loss (LBFGS has no weight_decay)
+                                if current_l2_alpha > 0:
+                                    l2_reg = 0.0
+                                    for param in internal_model.parameters():
+                                        l2_reg = l2_reg + torch.sum(param ** 2)
+                                    l = l + current_l2_alpha * l2_reg
+                                l = self._stabilize_loss(l)
+                                l.backward()
+                                torch.nn.utils.clip_grad_norm_(
+                                    internal_model.parameters(), max_norm=self.gradient_clip_norm)
+                                lbfgs_cache['loss'] = l
+                                lbfgs_cache['outputs'] = out.detach()
+                                return l
+
+                            optimizer.step(closure)
+                            loss = lbfgs_cache['loss']
+                            outputs = lbfgs_cache['outputs']
+                        else:
+                            outputs = internal_model(features)
+                            outputs = torch.clamp(outputs, -10.0, +10.0)
+                            mse_loss = nn.functional.mse_loss(outputs, labels)
+                            # Compute loss based on loss_type
+                            if self.loss_type == 'mse':
+                                loss = mse_loss
+                            elif self.loss_type == 'correlation':
+                                loss = pearson_correlation_loss(
+                                    outputs, labels)
+                            elif self.loss_type == 'ccc':
+                                loss = ccc_loss(outputs, labels)
+                            elif self.loss_type == 'ccc_mse':
+                                ccc_loss_val = ccc_loss(outputs, labels)
+                                loss = (1 - self.correlation_weight) * mse_loss + \
+                                    self.correlation_weight * ccc_loss_val
+                            else:  # combined
+                                corr_loss = pearson_correlation_loss(
+                                    outputs, labels)
+                                loss = (1 - self.correlation_weight) * \
+                                    mse_loss + self.correlation_weight * corr_loss
+
+                            # Add true L2 regularization to loss
+                            if self.use_l2_in_loss and current_l2_alpha > 0:
+                                l2_reg = 0.0
+                                for param in internal_model.parameters():
+                                    l2_reg = l2_reg + torch.sum(param ** 2)
+                                loss = loss + current_l2_alpha * l2_reg
+
+                            loss = self._stabilize_loss(loss)
+                            loss.backward()
+                            torch.nn.utils.clip_grad_norm_(
+                                internal_model.parameters(), max_norm=self.gradient_clip_norm)
+                            optimizer.step()
 
                     if not active_scheduler_type == 'reduce_on_plateau':
                         scheduler.step()
@@ -702,12 +899,13 @@ class OnlineLinearRegressor(OnlineMetric):
                             "train/loss":   loss.item(),
                             "train/mse": batch_mse,
                             "train/scale_ratio": scale_ratio,
-                            "train/lr":            scheduler.get_last_lr()[0],
+                            "train/lr":            optimizer.param_groups[0]['lr'] if optimizer_type == 'lbfgs' else scheduler.get_last_lr()[0],
                             "train/epoch":         epoch,
                             "train/batch_idx":     batch_idx,
                             "train/grid_lr":       lr,
                             "train/grid_wd":       wd,
                             "train/loss_type": self.loss_type,
+                            "train/optimizer": optimizer_type,
                         }
                         # Log component losses for debugging
                         if self.loss_type in ['correlation', 'combined']:
@@ -762,6 +960,7 @@ class OnlineLinearRegressor(OnlineMetric):
                                 features = extractor.extract_features_for_batch(
                                     val_batch_data.to(self.device))
                             features = self._normalize_features(features)
+                            features = features.float()
                             outputs = internal_model(features)
                         # Denormalize predictions for metrics
                         outputs_denorm = self._denormalize_predictions(outputs)
@@ -804,7 +1003,8 @@ class OnlineLinearRegressor(OnlineMetric):
                 self.best_val_score = current_best_val_epoch_score
                 self.best_internal_model_state = current_best_model_state_epoch
                 self.best_hyperparams = {
-                    "lr": lr, "wd": wd, "alpha": self.alpha, "scheduler": active_scheduler_type}
+                    "lr": lr, "wd": wd, "alpha": self.alpha, "scheduler": active_scheduler_type,
+                    "optimizer": optimizer_type}
 
         grid_search_bar.close()
 
@@ -817,6 +1017,12 @@ class OnlineLinearRegressor(OnlineMetric):
 
             if self.feature_normalizer is not None:
                 self.feature_normalizer.eval()
+
+            # Compute post-hoc scale factors from validation data to match sklearn ridge
+            if self.use_posthoc_scale and val_loader_internal is not None:
+                print("Computing post-hoc scale factors from validation data...")
+                self._compute_posthoc_scale(
+                    extractor, val_loader_internal, best_model)
 
             test_preds_all, test_true_all = [], []
             with torch.no_grad():
@@ -842,9 +1048,14 @@ class OnlineLinearRegressor(OnlineMetric):
                             features = extractor.extract_features_for_batch(
                                 test_batch_data.to(self.device))
                         features = self._normalize_features(features)
+                        features = features.float()
                         outputs = best_model(features)
                     # Denormalize predictions for metrics
                     outputs_denorm = self._denormalize_predictions(outputs)
+                    # Apply post-hoc scale correction to match sklearn ridge
+                    if self.use_posthoc_scale:
+                        outputs_denorm = self._apply_posthoc_scale(
+                            outputs_denorm)
                     test_preds_all.append(outputs_denorm.cpu())
                     test_true_all.append(labels_raw.cpu())
 
@@ -854,6 +1065,7 @@ class OnlineLinearRegressor(OnlineMetric):
                 test_true_all, test_preds_all))
             final_scores['preds'] = test_preds_all.numpy()
             final_scores['gt'] = test_true_all.numpy()
+            final_scores['use_posthoc_scale'] = self.use_posthoc_scale
 
         final_scores['best_hyperparams'] = self.best_hyperparams
         final_scores['best_val_score_during_grid_search'] = self.best_val_score
@@ -872,6 +1084,360 @@ class OnlineLinearRegressor(OnlineMetric):
         return self.train_and_evaluate(
             extractor, train_dataloader, val_dataloader, test_dataloader
         )
+
+
+class OnlineClosedFormRidge(OnlineMetric):
+    """
+    Online Ridge Regressor using closed-form solution.
+
+    This accumulates X'X and X'y incrementally over batches, then solves
+    the closed-form ridge equation: w = (X'X + αI)⁻¹X'y
+
+    This matches sklearn's RidgeCV exactly and avoids the scale collapse
+    issues of SGD with weight decay.
+    """
+
+    def __init__(
+        self,
+        input_feature_dim: int,
+        num_classes: int = 0,
+        output_dim: int = 1,
+        alpha_options: Optional[List[float]] = None,
+        batch_size: int = 32,
+        device: str = 'cuda' if torch.cuda.is_available() else 'cpu',
+        ceiling: Optional[np.ndarray] = None,
+    ):
+        """
+        Args:
+            input_feature_dim: Dimensionality of input features
+            output_dim: Number of target variables for regression
+            alpha_options: Ridge regularization strengths to try (cross-validated)
+            batch_size: Batch size for feature extraction
+            device: Device to use ('cuda' or 'cpu')
+            ceiling: Optional ceiling values for normalized metrics
+        """
+        self.alpha_options = alpha_options if alpha_options else [
+            1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 0.1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5, 1e6
+        ]
+        self._mean, self._std = None, None
+        self.device = device
+        self.input_feature_dim = input_feature_dim
+        self.internal_output_dim = output_dim
+        self.batch_size = batch_size
+        self.ceiling = ceiling
+        self.best_alpha = None
+        self.coef_ = None
+        self.intercept_ = None
+
+        # Initialize parent with minimal config (we override most methods)
+        super().__init__(
+            num_classes=output_dim,
+            input_feature_dim=input_feature_dim,
+            internal_model_type="linear",
+            lr_options=[0.001],  # Not used
+            wd_options=[0.01],   # Not used
+            n_epochs=1,
+            patience=1,
+            batch_size=batch_size,
+            device=device,
+            ceiling=ceiling,
+            task_type="regression",
+        )
+
+    @torch.no_grad()
+    def _precompute_normalization_stats(self, extractor, dataloader):
+        """Compute mean and std for feature normalization."""
+        n = 0
+        mean = None
+        M2 = None
+
+        for batch_data, _ in tqdm(dataloader, desc="Pre-computing normalization stats"):
+            feats = (extractor.extract_features_for_batch(batch_data)
+                     if isinstance(batch_data, dict)
+                     else extractor.extract_features_for_batch(batch_data.to(self.device)))
+            X = feats.reshape(-1, feats.shape[-1])
+
+            m = X.shape[0]
+            batch_mean = X.mean(dim=0)
+            batch_M2 = ((X - batch_mean) ** 2).sum(dim=0)
+
+            if mean is None:
+                mean = batch_mean.clone()
+                M2 = batch_M2.clone()
+                n = m
+                continue
+
+            delta = batch_mean - mean
+            new_n = n + m
+            mean = mean + delta * (m / new_n)
+            M2 = M2 + batch_M2 + delta.pow(2) * (n * m / new_n)
+            n = new_n
+
+        var = M2 / max(n - 1, 1)
+        std = var.sqrt().clamp_min(1e-12)
+        self._mean, self._std = mean, std
+
+    def _normalize_features(self, features: torch.Tensor) -> torch.Tensor:
+        if self._mean is not None and self._std is not None:
+            return (features - self._mean) / self._std
+        return features
+
+    @torch.no_grad()
+    def _collect_all_data(self, extractor, dataloader):
+        """
+        Collect all features and labels for closed-form solution.
+        When D >> N, we use the dual formulation which requires storing X.
+
+        Returns:
+            X: (N, D) tensor on CPU
+            y: (N, T) tensor on CPU
+        """
+        all_features = []
+        all_labels = []
+
+        for batch_data, batch_labels in tqdm(dataloader, desc="Collecting data"):
+            # Extract features
+            if isinstance(batch_data, dict):
+                features = extractor.extract_features_for_batch(batch_data)
+            else:
+                features = extractor.extract_features_for_batch(
+                    batch_data.to(self.device))
+            features = self._normalize_features(features)
+
+            # Get labels
+            if isinstance(batch_labels, tuple):
+                labels = batch_labels[1] if len(
+                    batch_labels) > 1 else batch_labels[0]
+            else:
+                labels = batch_labels
+            labels = labels.to(self.device).float()
+
+            # Handle shapes
+            if features.ndim == 3:
+                B, T, D = features.shape
+                features = features.reshape(B * T, D)
+            if labels.ndim == 1:
+                labels = labels.unsqueeze(1)
+            if labels.ndim == 3:
+                B, T, D_out = labels.shape
+                labels = labels.reshape(B * T, D_out)
+
+            # Move to CPU to save GPU memory
+            all_features.append(features.cpu())
+            all_labels.append(labels.cpu())
+
+        X = torch.cat(all_features, dim=0)
+        y = torch.cat(all_labels, dim=0)
+
+        return X, y
+
+    @torch.no_grad()
+    def _solve_ridge(self, X, y, alpha):
+        """
+        Solve the closed-form ridge equation.
+
+        Uses dual formulation when D > N to save memory:
+        - Primal (D <= N): w = (X'X + αI_D)⁻¹X'y
+        - Dual (D > N): w = X'(XX' + αI_N)⁻¹y
+
+        Args:
+            X: (N, D) feature matrix (centered)
+            y: (N, T) target matrix (centered)
+            alpha: Ridge regularization strength
+
+        Returns:
+            coef: (D, T) weight matrix
+        """
+        N, D = X.shape
+
+        if D <= N:
+            # Primal formulation: w = (X'X + αI)⁻¹X'y
+            # Compute on GPU in chunks if needed
+            print(f"  Using primal formulation (D={D} <= N={N})")
+            X_gpu = X.to(self.device)
+            y_gpu = y.to(self.device)
+
+            XtX = X_gpu.T @ X_gpu
+            Xty = X_gpu.T @ y_gpu
+
+            I = torch.eye(D, device=self.device, dtype=XtX.dtype)
+            XtX_reg = XtX + alpha * I
+
+            try:
+                coef = torch.linalg.solve(XtX_reg, Xty)
+            except RuntimeError:
+                coef = torch.linalg.lstsq(XtX_reg, Xty).solution
+
+            return coef.cpu()
+        else:
+            # Dual formulation: w = X'(XX' + αI)⁻¹y
+            # XX' is N×N which is much smaller than X'X (D×D) when D >> N
+            print(f"  Using dual formulation (D={D} > N={N})")
+
+            # Compute XX' on GPU (N×N matrix)
+            X_gpu = X.to(self.device)
+            y_gpu = y.to(self.device)
+
+            XXt = X_gpu @ X_gpu.T  # (N, N)
+
+            I = torch.eye(N, device=self.device, dtype=XXt.dtype)
+            XXt_reg = XXt + alpha * I
+
+            try:
+                # Solve (XX' + αI)⁻¹y
+                XXt_inv_y = torch.linalg.solve(XXt_reg, y_gpu)  # (N, T)
+            except RuntimeError:
+                XXt_inv_y = torch.linalg.lstsq(XXt_reg, y_gpu).solution
+
+            # w = X' @ (XX' + αI)⁻¹y
+            coef = X_gpu.T @ XXt_inv_y  # (D, T)
+
+            return coef.cpu()
+
+    @torch.no_grad()
+    def _evaluate_with_coef(self, X, y, coef, X_mean, y_mean):
+        """Evaluate predictions using precomputed coefficients."""
+        # Predictions: y_pred = X @ coef + intercept
+        # intercept = y_mean - X_mean @ coef
+        intercept = y_mean - X_mean @ coef
+
+        preds = X @ coef + intercept
+
+        preds_np = preds.numpy()
+        targets_np = y.numpy()
+
+        # Compute median Pearson correlation
+        correlations = []
+        for i in range(targets_np.shape[1]):
+            r, _ = pearsonr(targets_np[:, i], preds_np[:, i])
+            correlations.append(r if not np.isnan(r) else 0)
+
+        return np.median(correlations)
+
+    def train_and_evaluate(
+        self,
+        extractor,
+        train_dataloader,
+        val_dataloader=None,
+        test_dataloader=None,
+        scheduler_type=None,
+    ):
+        """
+        Train using closed-form ridge and evaluate.
+        Uses dual formulation when D > N to save memory.
+        """
+        # Get output dimension from data
+        _, labels_tensor = next(iter(train_dataloader))
+        if isinstance(labels_tensor, tuple):
+            labels_tensor = labels_tensor[1] if len(
+                labels_tensor) > 1 else labels_tensor[0]
+        self.internal_output_dim = labels_tensor.shape[-1] if labels_tensor.ndim > 1 else 1
+
+        # Precompute feature normalization stats
+        self._precompute_normalization_stats(extractor, train_dataloader)
+
+        # Collect all training data
+        print("Collecting training data for closed-form ridge...")
+        X_train, y_train = self._collect_all_data(extractor, train_dataloader)
+
+        # Collect validation data
+        if val_dataloader is not None:
+            print("Collecting validation data...")
+            X_val, y_val = self._collect_all_data(extractor, val_dataloader)
+        else:
+            X_val, y_val = X_train, y_train
+
+        # Compute means for centering
+        X_mean = X_train.mean(dim=0)
+        y_mean = y_train.mean(dim=0)
+
+        # Center training data
+        X_train_centered = X_train - X_mean
+        y_train_centered = y_train - y_mean
+
+        N, D = X_train.shape
+        print(f"Training data: N={N} samples, D={D} features")
+
+        # Cross-validate to find best alpha
+        print(
+            f"Cross-validating over {len(self.alpha_options)} alpha values...")
+        best_score = -float('inf')
+        best_alpha = self.alpha_options[0]
+        best_coef = None
+
+        for alpha in tqdm(self.alpha_options, desc="Alpha search"):
+            coef = self._solve_ridge(X_train_centered, y_train_centered, alpha)
+
+            # Evaluate on validation data
+            score = self._evaluate_with_coef(
+                X_val, y_val, coef, X_mean, y_mean)
+
+            print(f"  Alpha {alpha:.2e}: validation Pearson = {score:.4f}")
+
+            if score > best_score:
+                best_score = score
+                best_alpha = alpha
+                best_coef = coef
+
+        self.coef_ = best_coef.to(self.device)
+        self.intercept_ = (y_mean - X_mean @ best_coef).to(self.device)
+        self.best_alpha = best_alpha
+        print(f"Best alpha: {best_alpha}, validation score: {best_score:.4f}")
+
+        if wandb.run:
+            wandb.log({
+                "best_alpha": best_alpha,
+                "best_val_score": best_score,
+            })
+
+        # Evaluate on test set
+        final_scores = {}
+        if test_dataloader is not None and self.coef_ is not None:
+            all_preds = []
+            all_targets = []
+
+            for batch_data, batch_labels in tqdm(test_dataloader, desc="Evaluating on test set"):
+                if isinstance(batch_data, dict):
+                    features = extractor.extract_features_for_batch(batch_data)
+                else:
+                    features = extractor.extract_features_for_batch(
+                        batch_data.to(self.device))
+                features = self._normalize_features(features)
+
+                if isinstance(batch_labels, tuple):
+                    labels = batch_labels[1] if len(
+                        batch_labels) > 1 else batch_labels[0]
+                else:
+                    labels = batch_labels
+                labels = labels.to(self.device).float()
+
+                if features.ndim == 3:
+                    B, T, D = features.shape
+                    features = features.reshape(B * T, D)
+                if labels.ndim == 1:
+                    labels = labels.unsqueeze(1)
+                if labels.ndim == 3:
+                    B, T, D_out = labels.shape
+                    labels = labels.reshape(B * T, D_out)
+
+                preds = features @ self.coef_ + self.intercept_
+                all_preds.append(preds.cpu())
+                all_targets.append(labels.cpu())
+
+            test_preds = torch.cat(all_preds, dim=0)
+            test_targets = torch.cat(all_targets, dim=0)
+
+            final_scores = self._calculate_final_scores(
+                test_targets, test_preds)
+            final_scores['preds'] = test_preds.numpy()
+            final_scores['gt'] = test_targets.numpy()
+
+        final_scores['best_hyperparams'] = {'alpha': best_alpha}
+        final_scores['best_val_score_during_grid_search'] = best_score
+        return final_scores
+
+    def compute_raw(self, extractor, train_dataloader, val_dataloader=None, test_dataloader=None):
+        return self.train_and_evaluate(extractor, train_dataloader, val_dataloader, test_dataloader)
 
 
 class OnlineAttentionRegressor(OnlineLinearRegressor):
@@ -912,19 +1478,13 @@ class OnlineAttentionRegressor(OnlineLinearRegressor):
 
         if scheduler_type not in ['reduce_on_plateau', 'warmup_stable_decay', 'deterministic_scheduler', 'warmup_cosine']:
             raise ValueError(
-                f"Invalid scheduler_type: {scheduler_type}. Choose 'reduce_on_plateau', 'warmup_stable_decay', or 'warmup_cosine'.")
+                f"Invalid scheduler_type: {scheduler_type}. Choose 'reduce_on_plateau' or 'warmup_stable_decay'.")
         self.scheduler_type = scheduler_type
 
         effective_wd_options = wd_options if wd_options else [
             2 * alpha for alpha in self.alpha]
 
         self.internal_model_type = "attention"
-
-        # Initialize loss_type and L2 settings for compatibility with parent's train_and_evaluate
-        self.loss_type = 'mse'
-        self.use_l2_in_loss = True
-        self.correlation_weight = 0.5
-
         # Call OnlineMetric.__init__ directly, skipping OnlineLinearRegressor's __init__
         OnlineMetric.__init__(
             self,

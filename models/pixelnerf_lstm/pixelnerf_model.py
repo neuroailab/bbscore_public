@@ -10,7 +10,7 @@ from pyhocon import ConfigFactory
 def load_model(
     model, model_path, state_dict_key="state_dict"
 ):
-    params = torch.load(model_path, map_location="cpu")
+    params = torch.load(model_path, map_location="cpu", weights_only=False)
     sd = params
 
     new_sd = OrderedDict()

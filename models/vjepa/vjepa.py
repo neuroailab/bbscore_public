@@ -114,7 +114,7 @@ class VJEPA:
             urllib.request.urlretrieve(model_url, path)
 
         # Load and build
-        state = torch.load(path, map_location='cpu')
+        state = torch.load(path, map_location='cpu', weights_only=False)
         model = vit.vit_large(img_size=self.crop_size, patch_size=self.patch_size,
                               num_frames=self.num_frames, tubelet_size=self.tubelet_size,
                               uniform_power=self.uniform_power, use_sdpa=self.use_sdpa,
