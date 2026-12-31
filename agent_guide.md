@@ -22,7 +22,7 @@ python validate.py --tier 1                     # environment only; with no --ti
 
 The README describes a manual setup for machines where the installer does not fit.
 
-`SCIKIT_LEARN_DATA` is where datasets download on first use. It must be writable and have room: the neural datasets need 50 GB or more, and the behavioral battery downloads about 90 GB, more once unpacked. Results are saved as pickle files in `$RESULTS_PATH` if it is set, otherwise in `$SCIKIT_LEARN_DATA/results`.
+`SCIKIT_LEARN_DATA` is where datasets download on first use. It must be writable and have room: the neural datasets need 50 GB or more. Results are saved as pickle files in `$RESULTS_PATH` if it is set, otherwise in `$SCIKIT_LEARN_DATA/results`.
 
 ## 2. Running
 
@@ -37,19 +37,6 @@ python run.py --model resnet18 --layer _orig_mod.resnet.encoder.stages.3 \
 - `python check_system.py -m <model> -b <benchmark> --batch-size <n>` estimates memory. Run it before choosing how much to ask a cluster for.
 - Not every metric fits every benchmark, and `run.py` refuses a mismatch. The README has the table.
 - `--batch-size` trades memory for speed. Lower it after an out-of-memory error.
-
-The behavioral battery (`Battery_*` benchmarks):
-
-```bash
-python run.py --model alexnet_trained --layer battery --benchmark Battery_fmd
-```
-
-- `--layer battery` runs the layers the published battery scores used.
-- Data download from a public bucket over HTTPS and are checked against md5 sums.
-- The battery scripts expect exactly one GPU. They ignore `--batch-size`; set `BBS_BATTERY_BATCH` to change it.
-- Results go to `$SCIKIT_LEARN_DATA/Battery/runs/<model>/results_<benchmark>.csv`. Work already in that folder is reused, so a rerun after a failure only does what is missing.
-- Don't edit `benchmarks/Battery/battery_code/`. These are the exact scripts behind the published scores (md5 sums in `MD5SUMS`).
-- openclip, imagebind and sapiens networks need their own packages installed. Rows for `cwm` networks fail with "model not found" because that model is not in this repository.
 
 ## 3. Which machine
 
@@ -129,7 +116,7 @@ GPU job:
 cd "$SLURM_SUBMIT_DIR"
 source activate_bbscore.sh
 nvidia-smi
-python run.py --model alexnet_trained --layer battery --benchmark Battery_fmd
+python run.py --model dinov2_base --layer encoder.layer.11 --benchmark NSDV1Shared --metric ridge
 ```
 
 The CPU, memory and time values are starting points. After a test job, `sacct -j <jobid> --format=JobID,Elapsed,MaxRSS,State` shows what it used; size the next request from that. `squeue -u $USER` lists your jobs, and `scancel <jobid>` cancels one of yours.
