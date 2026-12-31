@@ -29,7 +29,6 @@ _OPTIONAL_BENCHMARK_MODULES = [
     "benchmarks.THINGSfMRI.THINGSfMRIBenchmark",
     "benchmarks.LAIONfMRI.LAIONfMRIBenchmark",
     "benchmarks.TripleN.TripleNBenchmark",
-    "benchmarks.Battery.BatteryBenchmark",
 ]
 
 for _module in _OPTIONAL_BENCHMARK_MODULES:
