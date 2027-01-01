@@ -196,9 +196,9 @@ Using an incompatible metric will print a warning with the list of compatible op
 
 | Benchmark | Type | Memory | Description |
 |-----------|------|--------|-------------|
-| `BMD_V1` | Video | Low | Macaque V1 neural responses |
+| `BMD_V1` | Video | Low | Human fMRI V1, 3-second video clips (BOLD Moments Dataset) |
 | `NSDV1Shared` | Image | Low | Human fMRI V1 (NSD dataset) |
-| `TVSDV4` | Video | High | Macaque V4 neural responses |
+| `TVSDV4` | Image | High | Macaque V4 spiking responses to THINGS photos |
 | `SSV2` | Video | High | Something-Something-V2 |
 | `LeBel2023{UTS01-08}` | Text/fMRI | Low | Language comprehension fMRI |
 | `LeBel2023TR{UTS01-08}` | Text/fMRI | Low | TR-level language encoding |
