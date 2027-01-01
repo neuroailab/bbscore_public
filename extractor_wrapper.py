@@ -242,6 +242,8 @@ class FeatureExtractor:
         random_projection=None,  # Options: None, "sparse", "dense"
         target_dim=4096,  # Target dimensionality for random projection
         aggregation_mode="none",  # Options: "none", "concatenate", "stack"
+        flat_frames=False,
+        full_width=False,
     ):
         """
         Args:
@@ -259,8 +261,17 @@ class FeatureExtractor:
                 - "stack": Stacks features along a new dimension (axis -2).
                   Applies random projection *per layer* first to ensure uniform dimensions.
                   Result: (B, [T], L, Target_Dim).
+            flat_frames: for a static model on video, flatten each frame's
+                features to one row, (B, T, D), before postprocess_fn, and
+                average repeated hook outputs of a frame, as
+                OnlineFeatureExtractor does. Off by default.
+            full_width: raise instead of keeping a random subset of feature
+                columns when memmapped features would pass
+                BBS_FEATURE_MEMMAP_CAP_GB. Off by default.
         """
         self.device = device
+        self.flat_frames = flat_frames
+        self.full_width = full_width
         self.model = model
         self.static = static
         self.batch_size = batch_size
@@ -704,7 +715,8 @@ class FeatureExtractor:
                     features_val, dim=max_axis, index=self._pp_indices[key])
 
             # Restore static/time shape if needed
-            if self.static and B is not None and features_val.ndim > 2:
+            if self.static and B is not None and (
+                    features_val.ndim > 2 or self.flat_frames):
                 expected_batch = B * T
                 actual_batch = features_val.shape[0]
                 if actual_batch != expected_batch:
@@ -712,7 +724,12 @@ class FeatureExtractor:
                         f"Shape mismatch: expected {expected_batch} (B*T={B}*{T}) samples "
                         f"but got {actual_batch}. Cannot reshape to (B, T, ...)."
                     )
-                new_shape = (B, T) + features_val.shape[1:]
+                if self.flat_frames:
+                    if features_val.ndim == 3 and features_val.shape[1] > 1:
+                        features_val = features_val.mean(dim=1)
+                    new_shape = (B, T, -1)
+                else:
+                    new_shape = (B, T) + features_val.shape[1:]
                 features_val = features_val.reshape(new_shape)
 
             # Postprocess (Flatten spatial dims usually)
@@ -801,6 +818,13 @@ class FeatureExtractor:
         if plan is None:
             plan = _plan_subsample(
                 total_samples, per_sample_shape, self._memmap_cap_gb)
+            if plan.subsamples and self.full_width:
+                need = total_samples * np.prod(per_sample_shape) * 4 / 1e9
+                raise RuntimeError(
+                    f"{key}: the features need {need:.0f} GB, over "
+                    f"BBS_FEATURE_MEMMAP_CAP_GB={self._memmap_cap_gb:g}, and "
+                    f"this benchmark keeps every feature column. Raise "
+                    f"BBS_FEATURE_MEMMAP_CAP_GB (and check the disk space).")
             if plan.subsamples:
                 seed = _stable_layer_seed(self._subsample_seed, key)
                 plan.idx = _make_subsample_idx(

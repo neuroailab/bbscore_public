@@ -42,6 +42,24 @@ def estimate_gram_bytes(N):
     return N * N * np.dtype(np.float64).itemsize
 
 
+def labels_as_array(labels):
+    """Extractor labels as a numpy array, so metrics can index them.
+
+    The extractor returns labels as a list. Lists of numbers, strings or
+    arrays become an array; (name, value) pairs, other objects and
+    ragged arrays stay a list.
+    """
+    if isinstance(labels, np.ndarray):
+        return labels
+    if not labels or not isinstance(
+            labels[0], (int, float, str, np.generic, np.ndarray)):
+        return labels
+    try:
+        return np.asarray(labels)
+    except ValueError:
+        return labels
+
+
 def get_mem_info():
     vm = psutil.virtual_memory()
     proc = psutil.Process(os.getpid())
@@ -148,6 +166,11 @@ class BenchmarkScore:
         self.metrics[name] = METRICS[name]
         if metric_params:
             self.metric_params[name] = metric_params
+        # A metric can ask for one row of features per video frame
+        # (flat_frames) and for every feature column (full_width).
+        for flag in ('flat_frames', 'full_width'):
+            if getattr(METRICS[name], flag, False):
+                setattr(self.extractor, flag, True)
 
     def set_metric_params(self, params: dict):
         """Set per-metric init kwargs.
@@ -207,8 +230,8 @@ class BenchmarkScore:
             else:
                 target_test = None
         else:
-            target_train = labels_train
-            target_test = labels_test
+            target_train = labels_as_array(labels_train)
+            target_test = labels_as_array(labels_test)
             ceiling = None
             stratify_labels_train = None
 
@@ -285,6 +308,11 @@ class BenchmarkScore:
         return results, ceiling
 
     def run(self):
+
+        if self.extractor.full_width and self.use_ridge_smart_memory:
+            print('Ignoring --use-ridge-smart-memory: a metric of this run '
+                  'keeps every feature column.')
+            self.use_ridge_smart_memory = False
 
         # --- Memory Estimation (Warmup) ---
         ridge_metrics_present = any(

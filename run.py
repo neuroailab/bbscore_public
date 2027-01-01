@@ -142,8 +142,9 @@ def test_pipeline(
             pipeline.set_metric_params(merged_metric_params)
             print(f"Metric params set: {merged_metric_params}")
         else:
-            print(
-                f"Warning: Benchmark '{benchmark_identifier}' does not support set_metric_params. Ignoring.")
+            # Online benchmarks take metric params when each metric is added.
+            print("Metric params passed with each metric: "
+                  f"{merged_metric_params}")
 
     # 6. Add Desired Metrics (with compatibility check)
     for metric_name in metric_names:
@@ -154,7 +155,11 @@ def test_pipeline(
                 f"with benchmark '{benchmark_identifier}'.\n"
                 f"  Compatible metrics: {compatible}"
             )
-        pipeline.add_metric(metric_name)
+        if hasattr(pipeline, 'set_metric_params'):
+            pipeline.add_metric(metric_name)
+        else:
+            pipeline.add_metric(
+                metric_name, merged_metric_params.get(metric_name))
 
     # 7. Run the Pipeline
     results = pipeline.run()
@@ -216,8 +221,10 @@ if __name__ == "__main__":
         "--metric",
         type=str,
         nargs="+",
-        default=["ridge"],
-        help=f"One or more metric identifiers. Available metrics: {', '.join(METRICS.keys())}",
+        default=None,
+        help=(f"One or more metric identifiers (default: the benchmark's own "
+              f"metric if it names one, otherwise ridge). Available metrics: "
+              f"{', '.join(METRICS.keys())}"),
     )
     parser.add_argument(
         "--batch-size",
@@ -282,12 +289,20 @@ if __name__ == "__main__":
         import json
         metric_params = json.loads(args.metric_params)
 
+    metric_names = args.metric
+    if metric_names is None:
+        # Behavioral benchmarks name the one metric they are scored with.
+        benchmark_class = (BENCHMARK_REGISTRY[args.benchmark]
+                           if args.benchmark in BENCHMARK_REGISTRY else None)
+        metric_names = [getattr(benchmark_class, 'METRIC', '') or 'ridge']
+        print(f"Metric: {metric_names[0]}")
+
     # --- Execute the Pipeline ---
     test_pipeline(
         model_identifier=args.model,
         layer_name=layers,
         benchmark_identifier=args.benchmark,
-        metric_names=args.metric,
+        metric_names=metric_names,
         batch_size=args.batch_size,
         debug=args.debug,
         use_ridge_smart_memory=args.use_ridge_smart_memory,

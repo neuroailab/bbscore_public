@@ -1,4 +1,4 @@
-"""Controlled-zoo models: the 447 networks that were added to the 127 main-zoo networks for the battery analyses.
+"""Controlled-zoo models: the 447 networks that were added to the 127 main-zoo networks for the behavioral analyses.
 
 Two groups, one row each in controlled_zoo_models.csv (name, download address, byte size, md5, image settings and the
 four layers that were scored):
