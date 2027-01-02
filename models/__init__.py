@@ -53,6 +53,7 @@ MODEL_MODULES = [
     "slowfast",
     "swin",
     "tau",
+    "tdann",
     "torch_video",
     "timesformer",
     "uniformer",
